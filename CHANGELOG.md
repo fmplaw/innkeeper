@@ -6,6 +6,8 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ### Ajouté
 
+- **Prévenir tout le monde d'une nouvelle sortie** : en créant une sortie officielle ou une sortie membre, la case « Prévenir tout le monde » (cochée par défaut) fait répondre le bot sous la sortie avec @everyone, le titre, la date, les horaires et le lien du site.
+
 - **Heure de fin des sorties** : en créant ou en modifiant une sortie, on choisit l'heure de début et l'heure de fin. La durée s'affiche en direct (« 3 h 15, finit le lendemain ») et part sur Raid-Helper et Discord. La page de la sortie et la liste affichent la plage horaire (« de 21:00 à 00:00 »). Sans changement, l'heure de fin suit la durée habituelle du type de sortie.
 
 - **Animateurs des sorties officielles** : dans Admin → Sorties, un officier nomme des membres de confiance qui ne sont pas officiers. Ils créent des sorties officielles (raids compris, avec les modèles), modifient, remanient et suppriment toutes les sorties officielles, et peuvent en être l'organisateur, sans accès à l'administration du site.

@@ -7,7 +7,7 @@ export { addMinutes, durationBetween };
 import { MAX_LEVEL, RAID_HELPER } from '$lib/game/forever';
 import { remember } from './bounded';
 import { db, schema } from './db';
-import { BotError, botReady, recentMessages, textChannels } from './bot';
+import { BotError, botReady, postMessage, recentMessages, textChannels } from './bot';
 import { sitePermission } from './permissions';
 import { eventImage, fetchEvent, listUpcoming, RaidHelperError, type UpcomingEvent } from './raidhelper';
 import { getDiscord, getRaidHelper } from './settings';
@@ -380,4 +380,25 @@ export function canManageOuting(locals: App.Locals, eventId: string) {
 	const outing = getOuting(eventId);
 	if (outing?.createdBy === locals.user.id) return true;
 	return outing?.kind !== 'member' && isOutingLead(locals);
+}
+
+/**
+ * Prévient tout le monde d'une nouvelle sortie : le bot répond au message Raid-Helper (son ID est
+ * celui de l'événement) avec @everyone, le titre, la date, les horaires et le lien du site.
+ * Renvoie un message d'erreur, ou null. Une erreur ne remet jamais en cause la sortie créée.
+ */
+export async function announceOuting(o: { eventId: string; channelId: string; title: string; startTime: number; duration: number; kind: OutingKind; origin: string; timeZone: string }) {
+	if (!botReady()) return 'le bot n’est pas configuré';
+	const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: o.timeZone }).format(new Date(o.startTime * 1000));
+	const hour = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: o.timeZone });
+	const range = `${hour.format(new Date(o.startTime * 1000))} à ${hour.format(new Date((o.startTime + o.duration * 60) * 1000))}`;
+	const what = o.kind === 'member' ? 'Nouvelle sortie proposée' : 'Nouvelle sortie';
+	const content = `@everyone ${what} : **${o.title}**, ${day} de ${range}. Inscriptions ci-dessus ou sur ${o.origin}/sorties/${o.eventId}`;
+	try {
+		await postMessage(o.channelId, { content, replyTo: o.eventId }, [], true);
+		return null;
+	} catch (e) {
+		console.error('Annonce @everyone impossible :', e instanceof Error ? e.message : e);
+		return e instanceof BotError ? e.message : 'Discord ne répond pas';
+	}
 }

@@ -187,6 +187,12 @@
 				</div>
 			{/if}
 		</div>
+		{#if data.canAnnounce}
+			<label class="choice everyone">
+				<input type="checkbox" name="everyone" checked />
+				Prévenir tout le monde : le bot répond sous la sortie avec <strong>@everyone</strong>
+			</label>
+		{/if}
 		<div class="row">
 			<button disabled={submitting || (member && data.remaining !== null && data.remaining <= 0)}>
 				{submitting ? 'Création dans Raid-Helper…' : member ? 'Proposer la sortie' : 'Créer la sortie'}
@@ -196,6 +202,9 @@
 {/key}
 
 <style>
+	.everyone {
+		margin-block: 1rem;
+	}
 	.kinds {
 		border: 1px solid var(--border);
 		border-radius: 6px;

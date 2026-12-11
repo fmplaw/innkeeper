@@ -154,6 +154,7 @@
 		</div>
 	</div>
 	{#if form?.deleteError}<p class="notice bad"><Glyph name="warning" /> {form.deleteError}</p>{/if}
+	{#if data.announceError}<p class="notice warn"><Glyph name="warning" /> Sortie créée, mais le bot n'a pas pu prévenir tout le monde ({data.announceError}).</p>{/if}
 	{#if form?.edited}<p class="notice ok"><Glyph name="check" /> Sortie modifiée, sur le site comme sur Discord.</p>{/if}
 </header>
 
