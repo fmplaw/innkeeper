@@ -155,6 +155,8 @@ Bouton **Proposer une sortie** (page Sorties).
 3. **Description** : rendez-vous, prérequis, consommables…
 4. **Date, heure de début et heure de fin**, puis **Proposer la sortie**. L'heure de fin suit la durée habituelle du type de sortie (3 h pour un raid, 2 h sinon) tant que tu ne la changes pas. La durée s'affiche en dessous (« Durée : 3 h, finit le lendemain »). Une sortie dure 12 heures au plus.
 
+La case **« Prévenir tout le monde »**, cochée par défaut, fait répondre le bot sous la sortie avec un @everyone, le titre, la date, les horaires et le lien du site. Décoche-la pour une petite sortie entre amis.
+
 La sortie est publiée dans le salon des sorties des membres, avec toi comme organisateur. Depuis sa page, tu peux la **modifier** (titre, description, date, heures de début et de fin) ou la **supprimer**. Tu peux avoir **trois sorties à venir** au plus en même temps.
 
 ---

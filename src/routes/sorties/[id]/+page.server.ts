@@ -87,6 +87,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const tz = getGuild()?.timezone ?? 'Europe/Paris';
 	return {
 		canDelete: canManage,
+		// Annonce @everyone ratée juste après la création (?annonce=<raison>).
+		announceError: url.searchParams.get('annonce'),
 		// Remanier la composition (glisser-déposer) : avant le début de la sortie.
 		canArrange: canManage && event.startTime > Date.now() / 1000,
 		canManage,

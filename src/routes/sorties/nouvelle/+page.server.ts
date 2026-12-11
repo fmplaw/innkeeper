@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
 import { ACTIVITIES, getActivity } from '$lib/activities';
 import { INSTANCES } from '$lib/game/forever';
 import { activityImageUrl, outingImages } from '$lib/server/activity-images';
@@ -8,6 +9,7 @@ import { requireViewer } from '$lib/server/guards';
 import {
 	addMinutes,
 	advancedSettings,
+	announceOuting,
 	canLeadOutings,
 	DEADLINE_CHOICES,
 	durationBetween,
@@ -93,6 +95,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			leaderId: locals.user?.id ?? '',
 			rosterId: template?.rosterId ?? null
 		},
+		canAnnounce: botReady(),
 		deadlines: DEADLINE_CHOICES,
 		today: today(tz),
 		timezone: tz,
@@ -158,7 +161,14 @@ export const actions: Actions = {
 		});
 		forgetDiscovered();
 		audit(locals, 'outing.create', { label: o.title, url: `/sorties/${id}` }, { date: `${o.date} ${o.time}-${o.endTime}`, genre: kind === 'member' ? 'sortie membre' : 'officielle' });
+		// @everyone : réponse du bot sous l'événement, si demandé (coché par défaut).
+		const params = new URLSearchParams();
+		if (form.get('everyone') === 'on') {
+			const problem = await announceOuting({ eventId: id, channelId: o.channelId, title: o.title, startTime, duration: durationBetween(o.time, o.endTime), kind, origin: env.ORIGIN ?? '', timeZone: timezone() });
+			if (problem) params.set('annonce', problem);
+		}
 		const rosterId = kind === 'official' ? Number(form.get('rosterId')) : 0;
-		redirect(303, `/sorties/${id}${rosterId ? `?roster=${rosterId}` : ''}`);
+		if (rosterId) params.set('roster', String(rosterId));
+		redirect(303, `/sorties/${id}${params.size ? `?${params}` : ''}`);
 	}
 };
