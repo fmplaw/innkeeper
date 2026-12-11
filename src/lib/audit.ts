@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS = {
 	'outing.delete': { group: 'Sorties', label: 'a supprimé la sortie' },
 	'outing.signup-move': { group: 'Sorties', label: 'a déplacé un inscrit de la sortie' },
 	'outing.signup-reason': { group: 'Sorties', label: 'a modifié le motif d’un déplacement dans la sortie' },
+	'outing-lead.add': { group: 'Sorties', label: 'a nommé animateur des sorties officielles' },
+	'outing-lead.remove': { group: 'Sorties', label: 'a retiré le rôle d’animateur des sorties officielles à' },
 	'outing-template.create': { group: 'Sorties', label: 'a créé le modèle de sortie' },
 	'outing-template.update': { group: 'Sorties', label: 'a modifié le modèle de sortie' },
 	'outing-template.delete': { group: 'Sorties', label: 'a supprimé le modèle de sortie' },

@@ -5,7 +5,7 @@ import { MAX_LEVEL, RAID_HELPER } from '$lib/game/forever';
 import { remember } from './bounded';
 import { db, schema } from './db';
 import { BotError, botReady, recentMessages, textChannels } from './bot';
-import { permissionFor } from './permissions';
+import { sitePermission } from './permissions';
 import { eventImage, fetchEvent, listUpcoming, RaidHelperError, type UpcomingEvent } from './raidhelper';
 import { getDiscord, getRaidHelper } from './settings';
 
@@ -81,15 +81,53 @@ export function advancedSettings(activityId: string | null, instance: string | n
 	};
 }
 
-/** Officiers connus du site, organisateurs possibles (Raid-Helper exige un compte Discord). */
+/**
+ * Organisateurs possibles d'une sortie officielle : officiers et animateurs connus du site
+ * (Raid-Helper exige un compte Discord).
+ */
 export function officers() {
 	return db()
-		.select({ id: users.discordId, name: users.displayName, roles: users.roles, inGuild: users.inGuild })
+		.select({ id: users.discordId, name: users.displayName, roles: users.roles, inGuild: users.inGuild, leftAt: users.leftAt, instanceAdmin: users.instanceAdmin, outingLead: users.outingLead })
 		.from(users)
 		.orderBy(asc(users.displayName))
 		.all()
-		.filter((u) => permissionFor(u) === 'officer')
+		.filter((u) => {
+			const permission = sitePermission(u);
+			return permission === 'officer' || (permission === 'member' && u.outingLead);
+		})
 		.map(({ id, name }) => ({ id, name }));
+}
+
+// Animateurs des sorties officielles : des membres de confiance, désignés par les officiers, qui
+// créent et gèrent les sorties officielles (raids compris) sans être officiers.
+
+const isOfficerLocals = (locals: App.Locals) => Boolean(locals.admin || locals.user?.permission === 'officer');
+
+/** Le joueur connecté est-il animateur des sorties officielles ? */
+export function isOutingLead(locals: App.Locals) {
+	if (!locals.user) return false;
+	return Boolean(db().select({ lead: users.outingLead }).from(users).where(eq(users.discordId, locals.user.id)).get()?.lead);
+}
+
+/** Officier ou animateur : crée des sorties officielles et gère toutes les sorties officielles. */
+export const canLeadOutings = (locals: App.Locals) => isOfficerLocals(locals) || isOutingLead(locals);
+
+/** Animateurs actuels, et membres qui pourraient le devenir (pas officiers, toujours dans la guilde). */
+export function outingLeadAccounts() {
+	const rows = db()
+		.select({ id: users.discordId, name: users.displayName, roles: users.roles, inGuild: users.inGuild, leftAt: users.leftAt, instanceAdmin: users.instanceAdmin, outingLead: users.outingLead })
+		.from(users)
+		.orderBy(asc(users.displayName))
+		.all()
+		.filter((u) => sitePermission(u) === 'member');
+	return {
+		leads: rows.filter((u) => u.outingLead).map(({ id, name }) => ({ id, name })),
+		candidates: rows.filter((u) => !u.outingLead).map(({ id, name }) => ({ id, name }))
+	};
+}
+
+export function setOutingLead(discordId: string, lead: boolean) {
+	return db().update(users).set({ outingLead: lead }).where(eq(users.discordId, discordId)).returning({ name: users.displayName }).get();
 }
 
 /** Décalage (ms) du fuseau à un instant donné : heure locale affichée − UTC. */
@@ -233,7 +271,7 @@ export type OutingKind = 'official' | 'member';
 /** Sorties membres à venir par joueur : garde-fou contre le spam du salon. */
 export const MAX_UPCOMING_MEMBER_OUTINGS = 3;
 
-/** Activités qu'un membre peut proposer : tout sauf les raids, organisés par les officiers. */
+/** Activités qu'un membre peut proposer : tout sauf les raids, sorties officielles. */
 export const memberActivityAllowed = (activity: string | null) => activity !== 'raid';
 
 export function recordOuting(values: typeof outings.$inferInsert) {
@@ -314,8 +352,14 @@ export function upcomingMemberOutings(userId: string, now = new Date()) {
 	);
 }
 
-/** Officier, ou créateur de la sortie : peut la modifier et la supprimer. */
+/**
+ * Officier, créateur de la sortie, ou animateur pour une sortie officielle (créée sur le site ou
+ * directement sur Discord) : peut la modifier, la remanier et la supprimer.
+ */
 export function canManageOuting(locals: App.Locals, eventId: string) {
-	if (locals.admin || locals.user?.permission === 'officer') return true;
-	return Boolean(locals.user && getOuting(eventId)?.createdBy === locals.user.id);
+	if (isOfficerLocals(locals)) return true;
+	if (!locals.user) return false;
+	const outing = getOuting(eventId);
+	if (outing?.createdBy === locals.user.id) return true;
+	return outing?.kind !== 'member' && isOutingLead(locals);
 }

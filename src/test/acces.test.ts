@@ -79,7 +79,7 @@ const PAGES: Record<string, Record<string, Rule>> = {
 	'/admin/roles': { load: 'adminInstance', save: 'adminInstance', sync: 'adminInstance' },
 	'/admin/rosters': { load: 'officier', create: 'officier', update: 'officier', delete: 'officier' },
 	'/admin/commandes': { load: 'officier', save: 'officier', prices: 'officier' },
-	'/admin/sorties': { load: 'officier', connection: 'officier', create: 'officier', update: 'officier', image: 'officier', delete: 'officier' },
+	'/admin/sorties': { load: 'officier', connection: 'officier', create: 'officier', update: 'officier', image: 'officier', delete: 'officier', leadAdd: 'officier', leadRemove: 'officier' },
 	'/admin/statistiques': { load: 'officier' },
 	'/artisans': { load: 'connecte' },
 	'/commandes': { load: 'connecte', take: 'joueur', quote: 'joueur', accept: 'joueur', refuse: 'joueur', release: 'joueur', deliver: 'joueur', cancel: 'connecte', self: 'joueur', rate: 'joueur', alerts: 'joueur' },

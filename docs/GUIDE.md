@@ -150,7 +150,7 @@ Tu peux aussi t'inscrire directement sur Discord avec les boutons de Raid-Helper
 
 Bouton **Proposer une sortie** (page Sorties).
 
-1. **Type de sortie** : donjon, quêtes, farm/métiers, PvP ou autre. Les raids sont organisés par les officiers.
+1. **Type de sortie** : donjon, quêtes, farm/métiers, PvP ou autre. Les raids sont organisés par les officiers et les animateurs des sorties officielles.
 2. Pour un donjon : choisis-le dans la liste. Le titre, le nombre de places (5) et la tranche de niveau se remplissent tout seuls ; les nouveautés de Forever sont signalées.
 3. **Description** : rendez-vous, prérequis, consommables…
 4. **Date et heure**, puis **Proposer la sortie**.
@@ -230,6 +230,14 @@ Bouton **Nouvelle sortie** (page Sorties), en choisissant **« Sortie officielle
 - si l'option est activée, un **événement Discord** est créé en plus, avec rappels.
 
 Les officiers peuvent modifier ou supprimer **toutes** les sorties, et proposer aussi des sorties membres.
+
+**Animateurs des sorties officielles** : dans Admin → Sorties, un officier peut nommer « animateur » un membre de confiance qui n'est pas officier, par exemple un joueur niveau 60 qui mène les raids. Un animateur :
+
+- crée des sorties officielles, raids compris, avec les modèles ;
+- modifie, remanie ou supprime toutes les sorties officielles, et peut en changer l'organisateur ;
+- peut être choisi comme organisateur d'une sortie officielle.
+
+Il n'a pas accès à l'administration du site, et ne gère pas les sorties proposées par les autres membres. Un officier lui retire ce rôle d'un clic (« Retirer »). Les nominations et les retraits sont notés dans le journal.
 
 **Remanier la composition** : sur la page d'une sortie à venir, « Remanier la composition » permet de déplacer un inscrit. Glisse-le vers un autre rôle (tank, soigneur, mêlée, distance) ou vers un statut (remplaçant, peut-être, en retard, absent). Sur téléphone, utilise le menu « Déplacer… » de sa ligne. Exemple : un druide sans le niveau passe sur le banc, et un paladin remplaçant prend sa place en soigneur.
 

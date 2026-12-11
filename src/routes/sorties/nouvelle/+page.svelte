@@ -20,7 +20,7 @@
 		title = v.title;
 	});
 	const member = $derived(kind === 'member');
-	// Les membres ne proposent pas de raid : ils sont organisés par les officiers.
+	// Les membres ne proposent pas de raid : ce sont des sorties officielles.
 	const activities = $derived(member ? data.activities.filter((a) => a.id !== 'raid') : data.activities);
 	const chosenActivity = $derived(getActivity(activity));
 	const choices = $derived(instancesFor(chosenActivity));
