@@ -1,6 +1,9 @@
 import { and, asc, count, eq, gt, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getActivity, getInstance, officialImage } from '$lib/activities';
+import { addMinutes, durationBetween } from '$lib/time';
+
+export { addMinutes, durationBetween };
 import { MAX_LEVEL, RAID_HELPER } from '$lib/game/forever';
 import { remember } from './bounded';
 import { db, schema } from './db';
@@ -50,6 +53,13 @@ export const createTemplate = (values: TemplateInput) => Number(db().insert(outi
 export const updateTemplate = (id: number, values: TemplateInput) => db().update(outingTemplates).set(values).where(eq(outingTemplates.id, id)).run();
 export const deleteTemplate = (id: number) => db().delete(outingTemplates).where(eq(outingTemplates.id, id)).run();
 
+/** Plus longue sortie acceptée : au-delà, c'est sûrement une erreur de saisie. */
+export const MAX_DURATION_MINUTES = 12 * 60;
+
+const endTime = time.refine((v) => Boolean(v), 'Heure de fin invalide');
+const durationOk = (o: { time: string; endTime: string }) => durationBetween(o.time, o.endTime) <= MAX_DURATION_MINUTES;
+const DURATION_ERROR = { message: `Une sortie dure ${MAX_DURATION_MINUTES / 60} heures au plus : vérifie l'heure de fin.`, path: ['endTime'] };
+
 export const outingSchema = z.object({
 	activity,
 	instanceId,
@@ -57,9 +67,12 @@ export const outingSchema = z.object({
 	description: z.string().trim().max(1500).default(''),
 	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide'),
 	time,
+	endTime,
 	channelId: z.string().regex(/^\d{17,20}$/, 'Choisis un salon'),
 	leaderId: z.string().regex(/^\d{17,20}$/, 'Choisis un organisateur')
-}).refine(instanceMatches, 'Cette instance ne correspond pas au type de sortie');
+})
+	.refine(instanceMatches, 'Cette instance ne correspond pas au type de sortie')
+	.refine(durationOk, DURATION_ERROR);
 
 /**
  * Réglages Raid-Helper d'une sortie selon son type et son instance : nombre de places
@@ -68,7 +81,7 @@ export const outingSchema = z.object({
  * Toujours sans police décorative : Raid-Helper ne l'applique qu'aux titres courts, ce
  * qui rend les sorties incohérentes entre elles.
  */
-export function advancedSettings(activityId: string | null, instance: string | null, imageUrl: string | null, discordEvent = false) {
+export function advancedSettings(activityId: string | null, instance: string | null, imageUrl: string | null, discordEvent = false, duration: number | null = null) {
 	const a = getActivity(activityId);
 	const limit = getInstance(instance)?.size ?? a?.limit;
 	return {
@@ -76,7 +89,8 @@ export function advancedSettings(activityId: string | null, instance: string | n
 		// Événement Discord en plus de l'événement Raid-Helper : seulement si la guilde l'a choisi.
 		create_discordevent: discordEvent,
 		...(limit ? { limit } : {}),
-		...(a ? { duration: a.duration } : {}),
+		// Durée en minutes : celle choisie (heure de fin), sinon celle du type de sortie.
+		...(duration ? { duration } : a ? { duration: a.duration } : {}),
 		...(imageUrl ? { image: imageUrl } : {})
 	};
 }
@@ -162,13 +176,16 @@ export function unixToZoned(unix: number, timeZone: string) {
 }
 
 /** Modification d'une sortie existante : ni type ni salon (Raid-Helper ne change pas les places a posteriori ici). */
-export const outingEditSchema = z.object({
-	title: z.string().trim().min(2, 'Titre trop court').max(100),
-	description: z.string().trim().max(1500).default(''),
-	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide'),
-	time,
-	leaderId: z.string().regex(/^\d{17,20}$/, 'Choisis un organisateur')
-});
+export const outingEditSchema = z
+	.object({
+		title: z.string().trim().min(2, 'Titre trop court').max(100),
+		description: z.string().trim().max(1500).default(''),
+		date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide'),
+		time,
+		endTime,
+		leaderId: z.string().regex(/^\d{17,20}$/, 'Choisis un organisateur')
+	})
+	.refine(durationOk, DURATION_ERROR);
 
 /** Date du jour (AAAA-MM-JJ) dans le fuseau donné. */
 export function today(timeZone: string, now = new Date()) {
@@ -231,6 +248,7 @@ async function discoverWithBot(guildId: string): Promise<UpcomingEvent[]> {
 					id: e.id,
 					title: e.displayTitle || e.title,
 					startTime: e.startTime,
+					endTime: e.endTime && e.endTime > e.startTime ? e.endTime : null,
 					channelId: e.channelId ?? null,
 					channelName: e.channelName ?? channels.find((c) => c.id === e.channelId)?.name ?? null,
 					leaderName: e.leaderName ?? null,

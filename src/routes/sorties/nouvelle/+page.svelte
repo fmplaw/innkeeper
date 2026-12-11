@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 
 	import { getActivity, getInstance, imageKeys, instanceLabel, instancesFor, levelRange } from '$lib/activities';
+	import { addMinutes, durationBetween, endsNextDay, formatDuration } from '$lib/time';
 
 	let { data, form } = $props();
 	const v = $derived(data.values);
@@ -13,11 +14,18 @@
 	let activity = $state('');
 	let instanceId = $state('');
 	let title = $state('');
+	// Heure de fin : suit la durée habituelle du type de sortie tant qu'on ne la change pas.
+	let time = $state('');
+	let endTime = $state('');
+	let endTouched = $state(false);
 	$effect.pre(() => {
 		kind = v.kind;
 		activity = v.activity;
 		instanceId = v.instanceId;
 		title = v.title;
+		time = v.time;
+		endTime = v.endTime;
+		endTouched = false;
 	});
 	const member = $derived(kind === 'member');
 	// Les membres ne proposent pas de raid : ce sont des sorties officielles.
@@ -27,6 +35,7 @@
 	const instance = $derived(getInstance(instanceId));
 	const image = $derived(imageKeys(activity || null, instanceId || null).map((k) => data.images[k]).find(Boolean));
 	const places = $derived(instance?.size ?? chosenActivity?.limit);
+	const shownEnd = $derived(endTouched || !time ? endTime : addMinutes(time, chosenActivity?.duration ?? durationBetween(v.time, v.endTime)));
 
 	function pickKind(next: 'official' | 'member') {
 		kind = next;
@@ -143,8 +152,23 @@
 				<input id="date" name="date" type="date" required min={data.today} value={v.date} />
 			</div>
 			<div>
-				<label for="time">Heure</label>
-				<input id="time" name="time" type="time" required value={v.time} />
+				<label for="time">Heure de début</label>
+				<input id="time" name="time" type="time" required bind:value={time} />
+			</div>
+			<div>
+				<label for="endTime">Heure de fin</label>
+				<input
+					id="endTime"
+					name="endTime"
+					type="time"
+					required
+					value={shownEnd}
+					oninput={(e) => {
+						endTime = e.currentTarget.value;
+						endTouched = true;
+					}}
+				/>
+				{#if time && shownEnd}<p class="muted small">Durée : {formatDuration(durationBetween(time, shownEnd))}{endsNextDay(time, shownEnd) ? ', finit le lendemain' : ''}</p>{/if}
 			</div>
 			{#if !member}
 				<div>
