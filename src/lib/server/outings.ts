@@ -60,9 +60,14 @@ const endTime = time.refine((v) => Boolean(v), 'Heure de fin invalide');
 const durationOk = (o: { time: string; endTime: string }) => durationBetween(o.time, o.endTime) <= MAX_DURATION_MINUTES;
 const DURATION_ERROR = { message: `Une sortie dure ${MAX_DURATION_MINUTES / 60} heures au plus : vérifie l'heure de fin.`, path: ['endTime'] };
 
+/** Choix proposés pour fermer les inscriptions : heures avant le début. */
+export const DEADLINE_CHOICES = [0, 1, 2, 6, 12, 24, 48] as const;
+const deadline = z.preprocess((v) => (v === '' || v == null ? 0 : Number(v)), z.number().int().min(0, 'Fermeture invalide').max(168, 'Fermeture invalide'));
+
 export const outingSchema = z.object({
 	activity,
 	instanceId,
+	deadline,
 	title: z.string().trim().min(2, 'Titre trop court').max(100),
 	description: z.string().trim().max(1500).default(''),
 	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide'),
@@ -81,7 +86,7 @@ export const outingSchema = z.object({
  * Toujours sans police décorative : Raid-Helper ne l'applique qu'aux titres courts, ce
  * qui rend les sorties incohérentes entre elles.
  */
-export function advancedSettings(activityId: string | null, instance: string | null, imageUrl: string | null, discordEvent = false, duration: number | null = null) {
+export function advancedSettings(activityId: string | null, instance: string | null, imageUrl: string | null, discordEvent = false, duration: number | null = null, deadline = 0) {
 	const a = getActivity(activityId);
 	const limit = getInstance(instance)?.size ?? a?.limit;
 	return {
@@ -91,6 +96,8 @@ export function advancedSettings(activityId: string | null, instance: string | n
 		...(limit ? { limit } : {}),
 		// Durée en minutes : celle choisie (heure de fin), sinon celle du type de sortie.
 		...(duration ? { duration } : a ? { duration: a.duration } : {}),
+		// Fermeture des inscriptions, en heures avant le début (0 : au début de la sortie).
+		...(deadline ? { deadline } : {}),
 		...(imageUrl ? { image: imageUrl } : {})
 	};
 }
@@ -183,6 +190,7 @@ export const outingEditSchema = z
 		date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide'),
 		time,
 		endTime,
+		deadline,
 		leaderId: z.string().regex(/^\d{17,20}$/, 'Choisis un organisateur')
 	})
 	.refine(durationOk, DURATION_ERROR);

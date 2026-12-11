@@ -1,11 +1,11 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getActivity, getInstance, officialImage } from '$lib/activities';
 import { audit } from '$lib/server/audit';
-import { canLeadOutings, canManageOuting, deleteOutingRecord, outingRequirement, outingTypes, forgetDiscovered, officers, outingEditSchema, addMinutes, durationBetween, unixToZoned, updateOutingRecord, zonedToUnix } from '$lib/server/outings';
+import { canLeadOutings, canManageOuting, deleteOutingRecord, outingRequirement, outingTypes, forgetDiscovered, officers, outingEditSchema, addMinutes, DEADLINE_CHOICES, durationBetween, unixToZoned, updateOutingRecord, zonedToUnix } from '$lib/server/outings';
 import { listCharacters } from '$lib/server/characters';
 import { getDiscord, getGuild, getRaidHelper } from '$lib/server/settings';
 import { requireViewer } from '$lib/server/guards';
-import { deleteEvent, editEvent, eventDuration, eventImage, fetchEvent, forgetEvent, parseEventId, RaidHelperError } from '$lib/server/raidhelper';
+import { closingTime, deadlineToCloseNow, deleteEvent, editEvent, eventDuration, eventImage, setDeadline, signupsClosed, fetchEvent, forgetEvent, parseEventId, RaidHelperError } from '$lib/server/raidhelper';
 import { getRoster, isOfficer, listRosters } from '$lib/server/rosters';
 import { buildComposition, compareWithRoster } from '$lib/server/sorties';
 import { cancelSignup, categoryLabel, currentMoves, getMove, moveSchema, moveSignup, mySignup, notifyMove, reasonSchema, recordMove, saveSignup, signupSchema, SIGNUP_STATUSES, UNDERLEVEL_STATUSES, updateMoveReason } from '$lib/server/signups';
@@ -51,9 +51,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	// Inscription depuis le site : membre connecté avec Discord, clé API Raid-Helper configurée.
 	const me = locals.user;
 	const current = me ? mySignup(event, me.id) : null;
+	const closed = signupsClosed(event);
 	const signup =
 		me && getRaidHelper().apiKey && event.startTime > Date.now() / 1000
 			? {
+					closed,
 					characters: listCharacters(me.id).map((c) => ({
 						id: c.id,
 						name: c.name,
@@ -92,6 +94,14 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		canManage,
 		moves,
 		me: me?.id ?? null,
+		// Fermeture des inscriptions : heure prévue, et si elle est déjà passée (avant le début de la sortie).
+		closing: {
+			at: hour.format(new Date(Math.min(closingTime(event), event.startTime) * 1000)),
+			day: new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone }).format(new Date(Math.min(closingTime(event), event.startTime) * 1000)),
+			closed,
+			started: event.startTime <= Date.now() / 1000,
+			early: closingTime(event) < event.startTime
+		},
 		edit: canManage
 			? {
 					values: {
@@ -99,8 +109,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 						description: event.description ?? '',
 						...unixToZoned(event.startTime, tz),
 						endTime: addMinutes(unixToZoned(event.startTime, tz).time, duration ?? getActivity(type?.activity)?.duration ?? 120),
+						deadline: Number(event.advancedSettings?.deadline) || 0,
 						leaderId: event.leaderId ?? ''
 					},
+					deadlines: DEADLINE_CHOICES,
 					// Seuls les officiers et les animateurs changent l'organisateur.
 					officers: canLeadOutings(locals) ? officers() : null,
 					timezone: tz
@@ -131,19 +143,19 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	};
 };
 
-const FIELD_LABELS = { title: 'titre', description: 'description', startTime: 'date et heure', duration: 'heure de fin', leaderId: 'organisateur' } as const;
+const FIELD_LABELS = { title: 'titre', description: 'description', startTime: 'date et heure', duration: 'heure de fin', deadline: 'fermeture des inscriptions', leaderId: 'organisateur' } as const;
 
 export const actions: Actions = {
 	edit: async ({ locals, params, request }) => {
 		const { apiKey } = getRaidHelper();
 		if (!canManageOuting(locals, params.id) || !apiKey) return fail(403, { editError: 'Réservé aux officiers et à l’organisateur.' });
 		const form = await request.formData();
-		const parsed = outingEditSchema.safeParse(Object.fromEntries(['title', 'description', 'date', 'time', 'endTime', 'leaderId'].map((k) => [k, form.get(k) ?? ''])));
+		const parsed = outingEditSchema.safeParse(Object.fromEntries(['title', 'description', 'date', 'time', 'endTime', 'deadline', 'leaderId'].map((k) => [k, form.get(k) ?? ''])));
 		if (!parsed.success) return fail(400, { editError: parsed.error.issues[0].message });
 		const event = await loadEvent(params.id, true);
 		const o = parsed.data;
 		const startTime = zonedToUnix(o.date, o.time, getGuild()?.timezone ?? 'Europe/Paris');
-		const changes = { title: o.title, description: o.description, startTime, duration: durationBetween(o.time, o.endTime), leaderId: canLeadOutings(locals) ? o.leaderId : (event.leaderId ?? o.leaderId) };
+		const changes = { title: o.title, description: o.description, startTime, duration: durationBetween(o.time, o.endTime), deadline: o.deadline, leaderId: canLeadOutings(locals) ? o.leaderId : (event.leaderId ?? o.leaderId) };
 		let failed: string[];
 		try {
 			failed = await editEvent(event.id, apiKey, changes);
@@ -155,7 +167,7 @@ export const actions: Actions = {
 		if (failed.length) {
 			return fail(502, { editError: `Raid-Helper n’a pas pris en compte : ${failed.map((k) => FIELD_LABELS[k as keyof typeof FIELD_LABELS]).join(', ')}.` });
 		}
-		const before = { title: event.title, description: event.description ?? '', startTime: event.startTime, duration: eventDuration(event), leaderId: event.leaderId };
+		const before = { title: event.title, description: event.description ?? '', startTime: event.startTime, duration: eventDuration(event), deadline: Number(event.advancedSettings?.deadline) || 0, leaderId: event.leaderId };
 		const changed = Object.keys(changes).filter((k) => String(before[k as keyof typeof before]) !== String(changes[k as keyof typeof changes]));
 		audit(locals, 'outing.update', { label: o.title, url: `/sorties/${event.id}` }, { champs: changed.map((k) => FIELD_LABELS[k as keyof typeof FIELD_LABELS]) });
 		return { edited: true };
@@ -173,6 +185,35 @@ export const actions: Actions = {
 		deleteOutingRecord(event.id);
 		audit(locals, 'outing.delete', { label: event.displayTitle || event.title }, { date: new Date(event.startTime * 1000).toISOString(), inscrits: event.signUps.length });
 		redirect(303, '/sorties?supprimee=1');
+	},
+	// Fermer les inscriptions tout de suite, ou les rouvrir jusqu'au début de la sortie.
+	closeSignups: async ({ locals, params }) => {
+		const { apiKey } = getRaidHelper();
+		if (!canManageOuting(locals, params.id) || !apiKey) return fail(403, { closeError: 'Réservé aux officiers, aux animateurs et à l’organisateur.' });
+		const event = await loadEvent(params.id, true);
+		if (event.startTime <= Date.now() / 1000) return fail(400, { closeError: 'Cette sortie a déjà commencé : les inscriptions sont déjà fermées.' });
+		try {
+			const fresh = await setDeadline(event.id, apiKey, deadlineToCloseNow(event.startTime));
+			if (!fresh || !signupsClosed(fresh)) return fail(502, { closeError: 'Raid-Helper n’a pas fermé les inscriptions, réessaie dans un instant.' });
+		} catch (e) {
+			return fail(502, { closeError: e instanceof RaidHelperError ? e.message : 'Raid-Helper ne répond pas, réessaie dans un instant.' });
+		}
+		audit(locals, 'outing.signups-close', { label: event.displayTitle || event.title, url: `/sorties/${event.id}` });
+		return { closeDone: 'Inscriptions fermées, sur le site comme sur Discord.' };
+	},
+	reopenSignups: async ({ locals, params }) => {
+		const { apiKey } = getRaidHelper();
+		if (!canManageOuting(locals, params.id) || !apiKey) return fail(403, { closeError: 'Réservé aux officiers, aux animateurs et à l’organisateur.' });
+		const event = await loadEvent(params.id, true);
+		if (event.startTime <= Date.now() / 1000) return fail(400, { closeError: 'Cette sortie a déjà commencé : on ne peut plus rouvrir les inscriptions.' });
+		try {
+			const fresh = await setDeadline(event.id, apiKey, 0);
+			if (!fresh || signupsClosed(fresh)) return fail(502, { closeError: 'Raid-Helper n’a pas rouvert les inscriptions, réessaie dans un instant.' });
+		} catch (e) {
+			return fail(502, { closeError: e instanceof RaidHelperError ? e.message : 'Raid-Helper ne répond pas, réessaie dans un instant.' });
+		}
+		audit(locals, 'outing.signups-reopen', { label: event.displayTitle || event.title, url: `/sorties/${event.id}` });
+		return { closeDone: 'Inscriptions rouvertes jusqu’au début de la sortie.' };
 	},
 	move: async ({ locals, params, request }) => {
 		const { apiKey } = getRaidHelper();

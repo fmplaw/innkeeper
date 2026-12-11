@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 
 	import { getActivity, getInstance, imageKeys, instanceLabel, instancesFor, levelRange } from '$lib/activities';
-	import { addMinutes, durationBetween, endsNextDay, formatDuration } from '$lib/time';
+	import { addMinutes, deadlineLabel, durationBetween, endsNextDay, formatDuration } from '$lib/time';
 
 	let { data, form } = $props();
 	const v = $derived(data.values);
@@ -169,6 +169,13 @@
 					}}
 				/>
 				{#if time && shownEnd}<p class="muted small">Durée : {formatDuration(durationBetween(time, shownEnd))}{endsNextDay(time, shownEnd) ? ', finit le lendemain' : ''}</p>{/if}
+			</div>
+			<div>
+				<label for="deadline">Fermeture des inscriptions</label>
+				<select id="deadline" name="deadline">
+					{#each data.deadlines as h (h)}<option value={h}>{deadlineLabel(h)}</option>{/each}
+				</select>
+				<p class="muted small">Après, plus personne ne s'inscrit ni ne change son inscription.</p>
 			</div>
 			{#if !member}
 				<div>

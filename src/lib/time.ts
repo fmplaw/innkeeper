@@ -23,3 +23,6 @@ export function formatDuration(minutes: number) {
 
 /** La fin tombe-t-elle le lendemain du début ? */
 export const endsNextDay = (start: string, end: string) => minutesOf(start) + durationBetween(start, end) >= 1440;
+
+/** Fermeture des inscriptions : « Au début de la sortie », « 2 h avant ». */
+export const deadlineLabel = (hours: number) => (hours ? `${hours} h avant le début` : 'Au début de la sortie');

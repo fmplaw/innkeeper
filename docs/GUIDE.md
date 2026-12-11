@@ -241,6 +241,8 @@ Les officiers peuvent modifier ou supprimer **toutes** les sorties, et proposer 
 
 Il n'a pas accès à l'administration du site, et ne gère pas les sorties proposées par les autres membres. Un officier lui retire ce rôle d'un clic (« Retirer »). Les nominations et les retraits sont notés dans le journal.
 
+**Fermer les inscriptions** : à la création ou dans « Modifier la sortie », « Fermeture des inscriptions » choisit quand les inscriptions ferment. Par défaut, c'est au début de la sortie, sinon 1, 2, 6, 12, 24 ou 48 h avant. Sur la page de la sortie, « Fermer les inscriptions » les ferme tout de suite, et « Rouvrir les inscriptions » les rouvre jusqu'au début. Une fois fermées, plus personne ne s'inscrit ni ne change son inscription, ni sur le site ni sur Discord. Les organisateurs peuvent toujours remanier la composition. La page indique à tous « Inscriptions ouvertes jusqu'au… » ou « Inscriptions fermées ».
+
 **Remanier la composition** : sur la page d'une sortie à venir, « Remanier la composition » permet de déplacer un inscrit. Glisse-le vers un autre rôle (tank, soigneur, mêlée, distance) ou vers un statut (remplaçant, peut-être, en retard, absent). Sur téléphone, utilise le menu « Déplacer… » de sa ligne. Exemple : un druide sans le niveau passe sur le banc, et un paladin remplaçant prend sa place en soigneur.
 
 - Vers un rôle, le site garde la spé inscrite si elle tient ce rôle. Sinon il prend une spé de la fiche du joueur : celle du perso inscrit, puis celle d'un de ses autres persos au niveau demandé (comme les « peut aussi » de la page). Sans spé de ce rôle sur sa fiche, le site refuse et le dit.
