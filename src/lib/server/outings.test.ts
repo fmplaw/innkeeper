@@ -284,14 +284,30 @@ describe('modification d’une sortie', () => {
 			if (init.method === 'PATCH') {
 				// Raid-Helper applique tout sauf le chef de raid, et répond une erreur quand même.
 				const { leaderId: _ignored, advancedSettings, ...rest } = JSON.parse(init.body as string);
-				Object.assign(stored, rest, { endTime: rest.startTime + advancedSettings.duration * 60 });
+				Object.assign(stored, rest, { endTime: rest.startTime + advancedSettings.duration * 60, advancedSettings: { deadline: advancedSettings.deadline } });
 				return Response.json({ error: 'invalid json' }, { status: 400 });
 			}
 			return Response.json(stored);
 		});
-		const failed = await editEvent('880', 'cle', { title: 'Onyxia', description: 'Prévoir potions', startTime: 200, duration: 150, leaderId: '555555555555555555' });
+		const failed = await editEvent('880', 'cle', { title: 'Onyxia', description: 'Prévoir potions', startTime: 200, duration: 150, deadline: 0, leaderId: '555555555555555555' });
 		expect(stored).toMatchObject({ title: 'Onyxia', description: 'Prévoir potions', startTime: 200, endTime: 200 + 150 * 60 });
+		expect(failed).not.toContain('deadline');
 		expect(failed).toEqual(['leaderId']);
+	});
+
+	it('fermeture des inscriptions : heure de Raid-Helper, sinon début moins le délai', async () => {
+		const { closingTime, deadlineToCloseNow, signupsClosed } = await import('./raidhelper');
+		const now = 1_000_000_000_000;
+		const start = now / 1000 + 5 * 3600;
+		expect(closingTime({ startTime: start, closingTime: start - 7200 })).toBe(start - 7200);
+		expect(closingTime({ startTime: start, advancedSettings: { deadline: '2' } })).toBe(start - 7200);
+		expect(signupsClosed({ startTime: start, advancedSettings: { deadline: '0' } }, now)).toBe(false);
+		expect(signupsClosed({ startTime: start, advancedSettings: { deadline: '6' } }, now)).toBe(true);
+		expect(signupsClosed({ startTime: now / 1000 - 60 }, now)).toBe(true);
+		// Fermer tout de suite : assez d'heures pour passer l'instant présent.
+		const d = deadlineToCloseNow(start, now);
+		expect(d).toBe(5);
+		expect(signupsClosed({ startTime: start, advancedSettings: { deadline: d } }, now)).toBe(true);
 	});
 
 	it('convertit l’heure de début dans le fuseau de la guilde, aller-retour', async () => {
