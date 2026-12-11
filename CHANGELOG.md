@@ -4,15 +4,14 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ## [Non publié]
 
+## [0.19.0] - 2026-12-11
+
 ### Ajouté
 
 - **Prévenir tout le monde d'une nouvelle sortie** : en créant une sortie officielle ou une sortie membre, la case « Prévenir tout le monde » (cochée par défaut) fait répondre le bot sous la sortie avec @everyone, le titre, la date, les horaires et le lien du site.
 - **Fermer les inscriptions d'une sortie** : à la création ou à la modification, on choisit quand les inscriptions ferment (au début, ou de 1 à 48 h avant). Sur la page de la sortie, un officier, un animateur ou l'organisateur les ferme tout de suite ou les rouvre. Fermées, elles le sont aussi sur Discord, et la page l'indique à tous.
-
 - **Heure de fin des sorties** : en créant ou en modifiant une sortie, on choisit l'heure de début et l'heure de fin. La durée s'affiche en direct (« 3 h 15, finit le lendemain ») et part sur Raid-Helper et Discord. La page de la sortie et la liste affichent la plage horaire (« de 21:00 à 00:00 »). Sans changement, l'heure de fin suit la durée habituelle du type de sortie.
-
 - **Animateurs des sorties officielles** : dans Admin → Sorties, un officier nomme des membres de confiance qui ne sont pas officiers. Ils créent des sorties officielles (raids compris, avec les modèles), modifient, remanient et suppriment toutes les sorties officielles, et peuvent en être l'organisateur, sans accès à l'administration du site.
-
 - **Remanier la composition d'une sortie** : sur la page d'une sortie à venir, un officier (ou l'organisateur d'une sortie membre) clique sur « Remanier la composition », puis glisse un inscrit vers un autre rôle ou vers un statut (remplaçant, peut-être, en retard, absent). Sur téléphone, le menu « Déplacer… » de chaque ligne fait la même chose. La spé suit la fiche du joueur, le changement part sur Raid-Helper et Discord, et il est noté dans le journal. Un motif facultatif, modifiable ensuite, est envoyé au joueur en message privé par le bot et affiché pour lui et les organisateurs.
 - **Rosters composés d'un coup** : la page Roster filtre aussi par niveau minimum du perso. Depuis « Toute la guilde », un officier ajoute tous les persos affichés à un roster en un clic (« Ajouter ces N persos au roster »), par exemple tous les niveaux 60. Dans un roster filtré, « Retirer ces N persos du roster » fait le ménage. Le lien « Ajouter plusieurs persos depuis toute la guilde » de chaque roster ouvre la guilde filtrée au niveau maximum (mains et rerolls), avec ce roster déjà choisi.
 
@@ -298,7 +297,8 @@ Première version publique.
 - **Apparence** : palettes Horde, Alliance et multi-faction, logo, bannière et couleur d'accent de la guilde, affichage adapté aux téléphones.
 - **Exploitation** : image Docker multi-architecture publiée par la CI, sauvegardes de la base, point de contrôle `/healthz`.
 
-[Non publié]: https://github.com/fmplaw/innkeeper/compare/v0.18.0...HEAD
+[Non publié]: https://github.com/fmplaw/innkeeper/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/fmplaw/innkeeper/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/fmplaw/innkeeper/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/fmplaw/innkeeper/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/fmplaw/innkeeper/compare/v0.16.0...v0.17.0
