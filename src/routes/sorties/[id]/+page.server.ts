@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getInstance, officialImage } from '$lib/activities';
 import { audit } from '$lib/server/audit';
-import { canManageOuting, deleteOutingRecord, outingRequirement, outingTypes, forgetDiscovered, officers, outingEditSchema, unixToZoned, updateOutingRecord, zonedToUnix } from '$lib/server/outings';
+import { canLeadOutings, canManageOuting, deleteOutingRecord, outingRequirement, outingTypes, forgetDiscovered, officers, outingEditSchema, unixToZoned, updateOutingRecord, zonedToUnix } from '$lib/server/outings';
 import { listCharacters } from '$lib/server/characters';
 import { getDiscord, getGuild, getRaidHelper } from '$lib/server/settings';
 import { requireViewer } from '$lib/server/guards';
@@ -90,8 +90,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		edit: canManage
 			? {
 					values: { title: event.title, description: event.description ?? '', ...unixToZoned(event.startTime, tz), leaderId: event.leaderId ?? '' },
-					// Seuls les officiers changent l'organisateur.
-					officers: officer ? officers() : null,
+					// Seuls les officiers et les animateurs changent l'organisateur.
+					officers: canLeadOutings(locals) ? officers() : null,
 					timezone: tz
 				}
 			: null,
@@ -132,7 +132,7 @@ export const actions: Actions = {
 		const event = await loadEvent(params.id, true);
 		const o = parsed.data;
 		const startTime = zonedToUnix(o.date, o.time, getGuild()?.timezone ?? 'Europe/Paris');
-		const changes = { title: o.title, description: o.description, startTime, leaderId: isOfficer(locals) ? o.leaderId : (event.leaderId ?? o.leaderId) };
+		const changes = { title: o.title, description: o.description, startTime, leaderId: canLeadOutings(locals) ? o.leaderId : (event.leaderId ?? o.leaderId) };
 		let failed: string[];
 		try {
 			failed = await editEvent(event.id, apiKey, changes);

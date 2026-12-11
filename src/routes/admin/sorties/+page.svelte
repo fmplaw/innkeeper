@@ -132,6 +132,40 @@
 	</div>
 {/snippet}
 
+<h2 class="section">Animateurs des sorties officielles</h2>
+<p class="muted intro">
+	Des membres de confiance qui ne sont pas officiers, mais qui animent les sorties officielles. Comme les officiers,
+	ils créent des sorties officielles (raids compris, avec les modèles), et modifient, remanient ou suppriment toutes les
+	sorties officielles. Ils n'ont pas accès à l'administration du site.
+</p>
+<div class="card form">
+	{#if form?.leadError}<p class="error">{form.leadError}</p>{/if}
+	{#if form?.leadSaved}<p class="notice ok">{form.leadSaved}</p>{/if}
+	{#if data.leads.length}
+		<ul class="leads">
+			{#each data.leads as l (l.id)}
+				<li>
+					<a href="/joueurs/{l.id}">{l.name}</a>
+					<form method="POST" action="?/leadRemove" use:enhance>
+						<input type="hidden" name="userId" value={l.id} />
+						<button class="link small">Retirer</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="muted">Aucun animateur pour l'instant : seuls les officiers créent des sorties officielles.</p>
+	{/if}
+	<label for="lead-user">Nommer un membre animateur</label>
+	<form method="POST" action="?/leadAdd" use:enhance class="row lead-add">
+		<select id="lead-user" name="userId" required>
+			<option value="">Choisir un membre…</option>
+			{#each data.candidates as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+		</select>
+		<button class="secondary">Nommer animateur</button>
+	</form>
+</div>
+
 <h2 class="section">Modèles de sortie</h2>
 <div class="list">
 	{#each data.templates as t (t.id)}
@@ -291,5 +325,25 @@
 	}
 	.warn {
 		color: var(--gold);
+	}
+	.leads {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		margin: 0 0 1rem;
+		padding: 0;
+		list-style: none;
+	}
+	.leads li,
+	.lead-add {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.lead-add select {
+		width: auto;
+		min-width: 14rem;
+		max-width: 100%;
 	}
 </style>

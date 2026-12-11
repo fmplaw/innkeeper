@@ -59,6 +59,9 @@ export const users = sqliteTable('users', {
 	// Admin de l'instance avec son compte Discord (désigné par l'admin local) : mêmes droits que
 	// l'admin local, sans avoir à s'y connecter ; le compte local reste l'accès de secours.
 	instanceAdmin: integer('instance_admin', { mode: 'boolean' }).notNull().default(false),
+	// Animateur des sorties officielles (désigné par un officier) : crée, modifie et remanie les
+	// sorties officielles, raids compris, sans être officier ni voir l'administration.
+	outingLead: integer('outing_lead', { mode: 'boolean' }).notNull().default(false),
 	// Dernière lecture des rôles sur Discord (connexion, ou relecture par le bot).
 	rolesCheckedAt: integer('roles_checked_at', { mode: 'timestamp' }),
 	createdAt: timestamp('created_at'),

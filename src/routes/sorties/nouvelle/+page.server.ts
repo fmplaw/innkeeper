@@ -7,6 +7,7 @@ import { BotError, botReady, textChannels } from '$lib/server/bot';
 import { requireViewer } from '$lib/server/guards';
 import {
 	advancedSettings,
+	canLeadOutings,
 	forgetDiscovered,
 	getTemplate,
 	listTemplates,
@@ -33,21 +34,22 @@ const RAID_HELPER_TEMPLATE = 'wowforever';
 const timezone = () => getGuild()?.timezone ?? 'Europe/Paris';
 
 /**
- * Qui peut créer quoi. Officiers : sorties officielles, et sorties membres s'ils ont un
- * compte Discord. Membres : sorties membres seulement, si le salon dédié est choisi.
+ * Qui peut créer quoi. Officiers et animateurs : sorties officielles, et sorties membres s'ils
+ * ont un compte Discord. Membres : sorties membres seulement, si le salon dédié est choisi.
  */
 function permissions(locals: App.Locals) {
 	const settings = getRaidHelper();
 	const officer = isOfficer(locals);
+	const lead = canLeadOutings(locals);
 	const kinds: OutingKind[] = [];
-	if (officer) kinds.push('official');
+	if (lead) kinds.push('official');
 	if (locals.user && settings.memberChannelId) kinds.push('member');
-	return { settings, officer, kinds };
+	return { settings, officer, lead, kinds };
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireViewer(locals);
-	const { settings, officer, kinds } = permissions(locals);
+	const { settings, officer, lead, kinds } = permissions(locals);
 	if (!settings.apiKey) redirect(303, officer ? '/admin/sorties' : '/sorties');
 	if (kinds.length === 0) error(403, 'Les sorties des membres ne sont pas encore ouvertes : il manque leur salon (Admin → Sorties).');
 
@@ -62,14 +64,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 
 	// Valeurs de départ : modèle choisi (?modele=<id>, sorties officielles), sinon formulaire vierge.
-	const template = officer && url.searchParams.get('modele') ? getTemplate(Number(url.searchParams.get('modele'))) : undefined;
+	const template = lead && url.searchParams.get('modele') ? getTemplate(Number(url.searchParams.get('modele'))) : undefined;
 	const tz = timezone();
 	const remaining = locals.user && !officer ? MAX_UPCOMING_MEMBER_OUTINGS - upcomingMemberOutings(locals.user.id) : null;
 	return {
 		kinds,
 		memberChannel: channels.find((c) => c.id === settings.memberChannelId)?.name ?? null,
 		remaining,
-		templates: officer ? listTemplates().map((t) => ({ id: t.id, name: t.name })) : [],
+		templates: lead ? listTemplates().map((t) => ({ id: t.id, name: t.name })) : [],
 		template: template?.id ?? null,
 		activities: ACTIVITIES,
 		images: outingImages(),
@@ -88,7 +90,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		},
 		today: today(tz),
 		timezone: tz,
-		officers: officer ? officers() : [],
+		officers: lead ? officers() : [],
 		channels,
 		channelsError
 	};
@@ -112,7 +114,7 @@ export const actions: Actions = {
 		const o = parsed.data;
 
 		if (kind === 'member') {
-			if (!memberActivityAllowed(o.activity)) return fail(400, { error: 'Les raids sont organisés par les officiers.' });
+			if (!memberActivityAllowed(o.activity)) return fail(400, { error: 'Les raids sont des sorties officielles.' });
 			if (!isOfficer(locals) && upcomingMemberOutings(locals.user!.id) >= MAX_UPCOMING_MEMBER_OUTINGS) {
 				return fail(400, { error: `Tu as déjà ${MAX_UPCOMING_MEMBER_OUTINGS} sorties à venir : attends qu'une soit passée, ou supprimes-en une.` });
 			}
