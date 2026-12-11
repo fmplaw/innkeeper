@@ -6,6 +6,8 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ### Ajouté
 
+- **Fermer les inscriptions d'une sortie** : à la création ou à la modification, on choisit quand les inscriptions ferment (au début, ou de 1 à 48 h avant). Sur la page de la sortie, un officier, un animateur ou l'organisateur les ferme tout de suite ou les rouvre. Fermées, elles le sont aussi sur Discord, et la page l'indique à tous.
+
 - **Heure de fin des sorties** : en créant ou en modifiant une sortie, on choisit l'heure de début et l'heure de fin. La durée s'affiche en direct (« 3 h 15, finit le lendemain ») et part sur Raid-Helper et Discord. La page de la sortie et la liste affichent la plage horaire (« de 21:00 à 00:00 »). Sans changement, l'heure de fin suit la durée habituelle du type de sortie.
 
 - **Animateurs des sorties officielles** : dans Admin → Sorties, un officier nomme des membres de confiance qui ne sont pas officiers. Ils créent des sorties officielles (raids compris, avec les modèles), modifient, remanient et suppriment toutes les sorties officielles, et peuvent en être l'organisateur, sans accès à l'administration du site.

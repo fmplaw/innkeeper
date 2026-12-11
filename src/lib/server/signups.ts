@@ -8,7 +8,7 @@ import { listCharacters } from './characters';
 import { db, schema } from './db';
 import type { Character } from './db/schema';
 import { outingRequirement } from './outings';
-import { addSignup, deleteSignup, editSignup, fetchEvent, RaidHelperError, type RaidHelperEvent, type RaidHelperSignUp, type SignUpInput } from './raidhelper';
+import { addSignup, deleteSignup, editSignup, fetchEvent, RaidHelperError, signupsClosed, type RaidHelperEvent, type RaidHelperSignUp, type SignUpInput } from './raidhelper';
 
 // Inscription à une sortie depuis le site : le site inscrit le membre dans Raid-Helper,
 // qui reste la seule liste d'inscrits.
@@ -49,12 +49,14 @@ async function reread(eventId: string, userId: string) {
 // Comme sur la page de la sortie : on ne change plus les inscriptions une fois la sortie commencée.
 const STARTED = 'Cette sortie a déjà commencé : les inscriptions ne se modifient plus depuis le site.';
 const started = (event: RaidHelperEvent, now = Date.now()) => event.startTime <= now / 1000;
+const CLOSED = 'Les inscriptions à cette sortie sont fermées : demande à l’organisateur si tu dois changer quelque chose.';
 
 const failure = (e: unknown) => (e instanceof RaidHelperError ? e.message : 'Raid-Helper ne répond pas, réessaie dans un instant.');
 
 /** Crée ou modifie l'inscription du membre. Renvoie un message d'erreur, ou null. */
 export async function saveSignup(event: RaidHelperEvent, apiKey: string, userId: string, input: z.output<typeof signupSchema>) {
 	if (started(event)) return STARTED;
+	if (signupsClosed(event)) return CLOSED;
 	const character = listCharacters(userId).find((c) => c.id === input.characterId);
 	if (!character) return 'Ce perso ne t’appartient pas.';
 	const { raid, minLevel } = outingRequirement(event.id);
@@ -79,6 +81,7 @@ export async function saveSignup(event: RaidHelperEvent, apiKey: string, userId:
 
 export async function cancelSignup(event: RaidHelperEvent, apiKey: string, userId: string) {
 	if (started(event)) return STARTED;
+	if (signupsClosed(event)) return CLOSED;
 	const current = mySignup(event, userId);
 	if (!current) return null;
 	try {

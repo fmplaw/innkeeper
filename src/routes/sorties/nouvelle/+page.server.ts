@@ -9,6 +9,7 @@ import {
 	addMinutes,
 	advancedSettings,
 	canLeadOutings,
+	DEADLINE_CHOICES,
 	durationBetween,
 	forgetDiscovered,
 	getTemplate,
@@ -92,6 +93,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			leaderId: locals.user?.id ?? '',
 			rosterId: template?.rosterId ?? null
 		},
+		deadlines: DEADLINE_CHOICES,
 		today: today(tz),
 		timezone: tz,
 		officers: lead ? officers() : [],
@@ -111,7 +113,7 @@ export const actions: Actions = {
 		if (!kinds.includes(kind)) return fail(403, { error: 'Tu ne peux pas créer ce type de sortie.' });
 
 		// Sortie membre : salon dédié et organisateur imposés, quoi que dise le formulaire.
-		const fields = Object.fromEntries(['activity', 'instanceId', 'title', 'description', 'date', 'time', 'endTime', 'channelId', 'leaderId'].map((k) => [k, form.get(k) ?? '']));
+		const fields = Object.fromEntries(['activity', 'instanceId', 'title', 'description', 'date', 'time', 'endTime', 'deadline', 'channelId', 'leaderId'].map((k) => [k, form.get(k) ?? '']));
 		if (kind === 'member') Object.assign(fields, { channelId: settings.memberChannelId, leaderId: locals.user!.id });
 		const parsed = outingSchema.safeParse(fields);
 		if (!parsed.success) return fail(400, { error: parsed.error.issues[0].message });
@@ -140,7 +142,7 @@ export const actions: Actions = {
 				time: o.time,
 				startTime,
 				// Événement Discord : sorties officielles seulement, si la guilde l'a activé.
-				advancedSettings: advancedSettings(o.activity, o.instanceId, activityImageUrl(o.activity, o.instanceId), kind === 'official' && settings.discordEvents, durationBetween(o.time, o.endTime))
+				advancedSettings: advancedSettings(o.activity, o.instanceId, activityImageUrl(o.activity, o.instanceId), kind === 'official' && settings.discordEvents, durationBetween(o.time, o.endTime), o.deadline)
 			});
 		} catch (e) {
 			return fail(502, { error: e instanceof RaidHelperError ? e.message : 'Raid-Helper ne répond pas, réessaie dans un instant.' });
