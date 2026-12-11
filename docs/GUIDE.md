@@ -153,9 +153,9 @@ Bouton **Proposer une sortie** (page Sorties).
 1. **Type de sortie** : donjon, quêtes, farm/métiers, PvP ou autre. Les raids sont organisés par les officiers et les animateurs des sorties officielles.
 2. Pour un donjon : choisis-le dans la liste. Le titre, le nombre de places (5) et la tranche de niveau se remplissent tout seuls ; les nouveautés de Forever sont signalées.
 3. **Description** : rendez-vous, prérequis, consommables…
-4. **Date et heure**, puis **Proposer la sortie**.
+4. **Date, heure de début et heure de fin**, puis **Proposer la sortie**. L'heure de fin suit la durée habituelle du type de sortie (3 h pour un raid, 2 h sinon) tant que tu ne la changes pas. La durée s'affiche en dessous (« Durée : 3 h, finit le lendemain »). Une sortie dure 12 heures au plus.
 
-La sortie est publiée dans le salon des sorties des membres, avec toi comme organisateur. Depuis sa page, tu peux la **modifier** (titre, description, date, heure) ou la **supprimer**. Tu peux avoir **trois sorties à venir** au plus en même temps.
+La sortie est publiée dans le salon des sorties des membres, avec toi comme organisateur. Depuis sa page, tu peux la **modifier** (titre, description, date, heures de début et de fin) ou la **supprimer**. Tu peux avoir **trois sorties à venir** au plus en même temps.
 
 ---
 
@@ -225,7 +225,7 @@ Admin → **Rosters** : crée des équipes nommées (« Roster raid principal »
 
 Bouton **Nouvelle sortie** (page Sorties), en choisissant **« Sortie officielle »** :
 
-- type de sortie et instance (les raids indiquent leur date d'ouverture), titre, description, date, heure, salon et organisateur (pas forcément un participant) ;
+- type de sortie et instance (les raids indiquent leur date d'ouverture), titre, description, date, heures de début et de fin, salon et organisateur (pas forcément un participant) ;
 - un **modèle** préremplit tout (Admin → Sorties → Modèles : « Raid du mercredi 21h », avec un roster à comparer) ;
 - si l'option est activée, un **événement Discord** est créé en plus, avec rappels.
 

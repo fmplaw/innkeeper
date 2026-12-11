@@ -7,6 +7,7 @@
 
 	import { enhance } from '$app/forms';
 	import { tick } from 'svelte';
+	import { durationBetween, endsNextDay, formatDuration } from '$lib/time';
 	import { keepValues } from '$lib/forms';
 
 	let { data, form } = $props();
@@ -105,6 +106,14 @@
 				}
 			: {};
 
+	// Formulaire « Modifier la sortie » : début et fin, pour afficher la durée.
+	let editTime = $state('');
+	let editEnd = $state('');
+	$effect.pre(() => {
+		editTime = data.edit?.values.time ?? '';
+		editEnd = data.edit?.values.endTime ?? '';
+	});
+
 	function submit(e: Event) {
 		(e.currentTarget as HTMLSelectElement).form?.requestSubmit();
 	}
@@ -167,8 +176,13 @@
 				<input id="edit-date" name="date" type="date" required value={ev.date} />
 			</div>
 			<div>
-				<label for="edit-time">Heure ({data.edit.timezone})</label>
-				<input id="edit-time" name="time" type="time" required value={ev.time} />
+				<label for="edit-time">Heure de début ({data.edit.timezone})</label>
+				<input id="edit-time" name="time" type="time" required bind:value={editTime} />
+			</div>
+			<div>
+				<label for="edit-end">Heure de fin</label>
+				<input id="edit-end" name="endTime" type="time" required bind:value={editEnd} />
+				{#if editTime && editEnd}<p class="muted small">Durée : {formatDuration(durationBetween(editTime, editEnd))}{endsNextDay(editTime, editEnd) ? ', finit le lendemain' : ''}</p>{/if}
 			</div>
 			{#if data.edit.officers}
 				<div>

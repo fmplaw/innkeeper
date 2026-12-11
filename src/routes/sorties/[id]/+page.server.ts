@@ -1,11 +1,11 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { getInstance, officialImage } from '$lib/activities';
+import { getActivity, getInstance, officialImage } from '$lib/activities';
 import { audit } from '$lib/server/audit';
-import { canLeadOutings, canManageOuting, deleteOutingRecord, outingRequirement, outingTypes, forgetDiscovered, officers, outingEditSchema, unixToZoned, updateOutingRecord, zonedToUnix } from '$lib/server/outings';
+import { canLeadOutings, canManageOuting, deleteOutingRecord, outingRequirement, outingTypes, forgetDiscovered, officers, outingEditSchema, addMinutes, durationBetween, unixToZoned, updateOutingRecord, zonedToUnix } from '$lib/server/outings';
 import { listCharacters } from '$lib/server/characters';
 import { getDiscord, getGuild, getRaidHelper } from '$lib/server/settings';
 import { requireViewer } from '$lib/server/guards';
-import { deleteEvent, editEvent, eventImage, fetchEvent, forgetEvent, parseEventId, RaidHelperError } from '$lib/server/raidhelper';
+import { deleteEvent, editEvent, eventDuration, eventImage, fetchEvent, forgetEvent, parseEventId, RaidHelperError } from '$lib/server/raidhelper';
 import { getRoster, isOfficer, listRosters } from '$lib/server/rosters';
 import { buildComposition, compareWithRoster } from '$lib/server/sorties';
 import { cancelSignup, categoryLabel, currentMoves, getMove, moveSchema, moveSignup, mySignup, notifyMove, reasonSchema, recordMove, saveSignup, signupSchema, SIGNUP_STATUSES, UNDERLEVEL_STATUSES, updateMoveReason } from '$lib/server/signups';
@@ -33,11 +33,14 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	// « Actualiser » (?actualiser) : relecture immédiate, sans attendre la fin du cache d'une minute.
 	const event = await loadEvent(params.id, url.searchParams.has('actualiser'));
 
-	const when = new Intl.DateTimeFormat('fr-FR', {
-		dateStyle: 'full',
-		timeStyle: 'short',
-		timeZone: getGuild()?.timezone ?? 'Europe/Paris'
-	}).format(new Date(event.startTime * 1000));
+	// « mercredi 9 décembre 2026 de 21:00 à 00:00 », ou seulement le début si la fin est inconnue.
+	const zone = getGuild()?.timezone ?? 'Europe/Paris';
+	const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: zone }).format(new Date(event.startTime * 1000));
+	const hour = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: zone });
+	const duration = eventDuration(event);
+	const when = duration
+		? `${day} de ${hour.format(new Date(event.startTime * 1000))} à ${hour.format(new Date((event.startTime + duration * 60) * 1000))}`
+		: `${day} à ${hour.format(new Date(event.startTime * 1000))}`;
 
 	const requirement = outingRequirement(event.id);
 	const composition = buildComposition(event, requirement);
@@ -89,7 +92,13 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		me: me?.id ?? null,
 		edit: canManage
 			? {
-					values: { title: event.title, description: event.description ?? '', ...unixToZoned(event.startTime, tz), leaderId: event.leaderId ?? '' },
+					values: {
+						title: event.title,
+						description: event.description ?? '',
+						...unixToZoned(event.startTime, tz),
+						endTime: addMinutes(unixToZoned(event.startTime, tz).time, duration ?? getActivity(type?.activity)?.duration ?? 120),
+						leaderId: event.leaderId ?? ''
+					},
 					// Seuls les officiers et les animateurs changent l'organisateur.
 					officers: canLeadOutings(locals) ? officers() : null,
 					timezone: tz
@@ -120,19 +129,19 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	};
 };
 
-const FIELD_LABELS = { title: 'titre', description: 'description', startTime: 'date et heure', leaderId: 'organisateur' } as const;
+const FIELD_LABELS = { title: 'titre', description: 'description', startTime: 'date et heure', duration: 'heure de fin', leaderId: 'organisateur' } as const;
 
 export const actions: Actions = {
 	edit: async ({ locals, params, request }) => {
 		const { apiKey } = getRaidHelper();
 		if (!canManageOuting(locals, params.id) || !apiKey) return fail(403, { editError: 'Réservé aux officiers et à l’organisateur.' });
 		const form = await request.formData();
-		const parsed = outingEditSchema.safeParse(Object.fromEntries(['title', 'description', 'date', 'time', 'leaderId'].map((k) => [k, form.get(k) ?? ''])));
+		const parsed = outingEditSchema.safeParse(Object.fromEntries(['title', 'description', 'date', 'time', 'endTime', 'leaderId'].map((k) => [k, form.get(k) ?? ''])));
 		if (!parsed.success) return fail(400, { editError: parsed.error.issues[0].message });
 		const event = await loadEvent(params.id, true);
 		const o = parsed.data;
 		const startTime = zonedToUnix(o.date, o.time, getGuild()?.timezone ?? 'Europe/Paris');
-		const changes = { title: o.title, description: o.description, startTime, leaderId: canLeadOutings(locals) ? o.leaderId : (event.leaderId ?? o.leaderId) };
+		const changes = { title: o.title, description: o.description, startTime, duration: durationBetween(o.time, o.endTime), leaderId: canLeadOutings(locals) ? o.leaderId : (event.leaderId ?? o.leaderId) };
 		let failed: string[];
 		try {
 			failed = await editEvent(event.id, apiKey, changes);
@@ -144,7 +153,7 @@ export const actions: Actions = {
 		if (failed.length) {
 			return fail(502, { editError: `Raid-Helper n’a pas pris en compte : ${failed.map((k) => FIELD_LABELS[k as keyof typeof FIELD_LABELS]).join(', ')}.` });
 		}
-		const before = { title: event.title, description: event.description ?? '', startTime: event.startTime, leaderId: event.leaderId };
+		const before = { title: event.title, description: event.description ?? '', startTime: event.startTime, duration: eventDuration(event), leaderId: event.leaderId };
 		const changed = Object.keys(changes).filter((k) => String(before[k as keyof typeof before]) !== String(changes[k as keyof typeof changes]));
 		audit(locals, 'outing.update', { label: o.title, url: `/sorties/${event.id}` }, { champs: changed.map((k) => FIELD_LABELS[k as keyof typeof FIELD_LABELS]) });
 		return { edited: true };

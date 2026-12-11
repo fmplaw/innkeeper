@@ -1,13 +1,15 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { ACTIVITIES } from '$lib/activities';
+import { ACTIVITIES, getActivity } from '$lib/activities';
 import { INSTANCES } from '$lib/game/forever';
 import { activityImageUrl, outingImages } from '$lib/server/activity-images';
 import { audit } from '$lib/server/audit';
 import { BotError, botReady, textChannels } from '$lib/server/bot';
 import { requireViewer } from '$lib/server/guards';
 import {
+	addMinutes,
 	advancedSettings,
 	canLeadOutings,
+	durationBetween,
 	forgetDiscovered,
 	getTemplate,
 	listTemplates,
@@ -84,6 +86,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			description: template?.description ?? '',
 			date: template?.weekday ? nextWeekday(template.weekday, tz) : today(tz),
 			time: template?.time ?? '21:00',
+			// Fin par défaut : durée habituelle du type de sortie (le formulaire la suit tant qu'on n'y touche pas).
+			endTime: addMinutes(template?.time ?? '21:00', getActivity(template?.activity)?.duration ?? 120),
 			channelId: template?.channelId ?? settings.defaultChannelId ?? '',
 			leaderId: locals.user?.id ?? '',
 			rosterId: template?.rosterId ?? null
@@ -107,7 +111,7 @@ export const actions: Actions = {
 		if (!kinds.includes(kind)) return fail(403, { error: 'Tu ne peux pas créer ce type de sortie.' });
 
 		// Sortie membre : salon dédié et organisateur imposés, quoi que dise le formulaire.
-		const fields = Object.fromEntries(['activity', 'instanceId', 'title', 'description', 'date', 'time', 'channelId', 'leaderId'].map((k) => [k, form.get(k) ?? '']));
+		const fields = Object.fromEntries(['activity', 'instanceId', 'title', 'description', 'date', 'time', 'endTime', 'channelId', 'leaderId'].map((k) => [k, form.get(k) ?? '']));
 		if (kind === 'member') Object.assign(fields, { channelId: settings.memberChannelId, leaderId: locals.user!.id });
 		const parsed = outingSchema.safeParse(fields);
 		if (!parsed.success) return fail(400, { error: parsed.error.issues[0].message });
@@ -136,7 +140,7 @@ export const actions: Actions = {
 				time: o.time,
 				startTime,
 				// Événement Discord : sorties officielles seulement, si la guilde l'a activé.
-				advancedSettings: advancedSettings(o.activity, o.instanceId, activityImageUrl(o.activity, o.instanceId), kind === 'official' && settings.discordEvents)
+				advancedSettings: advancedSettings(o.activity, o.instanceId, activityImageUrl(o.activity, o.instanceId), kind === 'official' && settings.discordEvents, durationBetween(o.time, o.endTime))
 			});
 		} catch (e) {
 			return fail(502, { error: e instanceof RaidHelperError ? e.message : 'Raid-Helper ne répond pas, réessaie dans un instant.' });
@@ -151,7 +155,7 @@ export const actions: Actions = {
 			startTime: new Date(startTime * 1000)
 		});
 		forgetDiscovered();
-		audit(locals, 'outing.create', { label: o.title, url: `/sorties/${id}` }, { date: `${o.date} ${o.time}`, genre: kind === 'member' ? 'sortie membre' : 'officielle' });
+		audit(locals, 'outing.create', { label: o.title, url: `/sorties/${id}` }, { date: `${o.date} ${o.time}-${o.endTime}`, genre: kind === 'member' ? 'sortie membre' : 'officielle' });
 		const rosterId = kind === 'official' ? Number(form.get('rosterId')) : 0;
 		redirect(303, `/sorties/${id}${rosterId ? `?roster=${rosterId}` : ''}`);
 	}

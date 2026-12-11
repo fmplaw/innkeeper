@@ -103,6 +103,8 @@ export interface UpcomingEvent {
 	id: string;
 	title: string;
 	startTime: number;
+	/** Fin (début + durée Raid-Helper), si connue. */
+	endTime: number | null;
 	channelId: string | null;
 	channelName: string | null;
 	leaderName: string | null;
@@ -125,6 +127,7 @@ export async function listUpcoming(serverId: string, apiKey: string): Promise<Up
 			id: String(e.id),
 			title: String(e.displayTitle || e.title || 'Sans titre'),
 			startTime: Number(e.startTime),
+			endTime: Number(e.endTime) > Number(e.startTime) ? Number(e.endTime) : null,
 			channelId: e.channelId ? String(e.channelId) : null,
 			channelName: typeof e.channelName === 'string' ? e.channelName : null,
 			leaderName: typeof e.leaderName === 'string' ? e.leaderName : null,
@@ -234,6 +237,15 @@ export interface EventChanges {
 	description: string;
 	startTime: number;
 	leaderId: string;
+	/** Durée en minutes : Raid-Helper en déduit l'heure de fin. */
+	duration: number;
+}
+
+/** Durée (minutes) d'un événement, d'après son heure de fin ou son réglage. */
+export function eventDuration(e: Pick<RaidHelperEvent, 'startTime' | 'endTime' | 'advancedSettings'>) {
+	if (e.endTime && e.endTime > e.startTime) return Math.round((e.endTime - e.startTime) / 60);
+	const d = Number(e.advancedSettings?.duration);
+	return d > 0 ? d : null;
 }
 
 /**
@@ -241,7 +253,8 @@ export interface EventChanges {
  * l'événement et on renvoie la liste des champs qui n'ont pas pris (vide = tout est passé).
  */
 export async function editEvent(eventId: string, apiKey: string, changes: EventChanges) {
-	await authed(`/events/${eventId}`, apiKey, { method: 'PATCH', body: JSON.stringify(changes) });
+	const { duration, ...fields } = changes;
+	await authed(`/events/${eventId}`, apiKey, { method: 'PATCH', body: JSON.stringify({ ...fields, advancedSettings: { duration } }) });
 	cache.delete(eventId);
 	upcoming = null;
 	const event = await fetchEvent(eventId);
@@ -250,7 +263,8 @@ export async function editEvent(eventId: string, apiKey: string, changes: EventC
 		title: event.title,
 		description: event.description ?? '',
 		startTime: event.startTime,
-		leaderId: event.leaderId
+		leaderId: event.leaderId,
+		duration: eventDuration(event)
 	};
 	return (Object.keys(changes) as (keyof EventChanges)[]).filter((k) => String(actual[k]) !== String(changes[k]));
 }
