@@ -99,6 +99,9 @@ const PAGES: Record<string, Record<string, Rule>> = {
 	'/persos/synchro': { load: 'joueur', create: 'joueur', connect: 'joueur', revoke: 'joueur' },
 	'/postuler': { load: { exempt: 'parcours candidat' }, default: { exempt: 'parcours candidat' } },
 	'/roster': { load: 'connecte', add: 'officier', remove: 'officier', addMany: 'officier', removeMany: 'officier' },
+	'/sondages': { load: 'connecte' },
+	'/sondages/[id]': { load: 'connecte', vote: 'joueur', withdraw: 'joueur', edit: 'officier', close: 'officier', reopen: 'officier', delete: 'officier' },
+	'/sondages/nouveau': { load: 'officier', default: 'officier' },
 	'/sorties': { load: 'connecte' },
 	'/sorties/[id]': { load: 'connecte', edit: 'officier', delete: 'officier', closeSignups: 'officier', reopenSignups: 'officier', move: 'officier', reason: 'officier', signup: 'joueur', cancel: 'joueur' },
 	'/sorties/nouvelle': { load: 'connecte', default: 'connecte' }

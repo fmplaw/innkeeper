@@ -1,0 +1,185 @@
+import { describe, expect, it, vi } from 'vitest';
+import { actions as newActions } from '../../routes/sondages/nouveau/+page.server';
+import { actions, load } from '../../routes/sondages/[id]/+page.server';
+import { asAdmin, asMember, createUser, formData, horde } from '../../test/helpers';
+import { db, schema } from './db';
+import { canSeeResults, getPoll, isOpen, listPolls, nonRespondents, parsePollForm, pollsToAnswer, setClosed, tally } from './polls';
+import { setDiscord } from './settings';
+
+horde();
+createUser('chef', []);
+createUser('pip', []);
+createUser('ysolde', []);
+createUser('parti', [], { leftAt: new Date() });
+createUser('invite', [], { inGuild: false });
+
+const officer = asMember('chef', 'officer');
+const QUESTIONS = [
+	{ text: 'Combien de raids par semaine ?', multiple: false, options: ['2', '2 + 1 optionnel', '3', ''] },
+	{ text: 'Quels soirs ?', multiple: true, options: ['Mardi', 'Jeudi', 'Dimanche'] }
+];
+const pollForm = (extra: Record<string, string> = {}) =>
+	formData({ title: 'Organisation des raids', description: 'Pour caler le planning.', questions: JSON.stringify(QUESTIONS), allowComment: 'on', results: 'voters', ...extra });
+
+const request = (url: string, body: FormData) => new Request(url, { method: 'POST', body });
+async function create(extra: Record<string, string> = {}, locals = officer) {
+	try {
+		return await newActions.default({ locals, request: request('http://localhost/sondages/nouveau', pollForm(extra)) } as never);
+	} catch (e) {
+		return e as { status: number; location: string };
+	}
+}
+const act = (name: keyof typeof actions, id: number, locals: App.Locals, values: Record<string, string | string[]> = {}) =>
+	actions[name]({ locals, params: { id: String(id) }, request: request(`http://localhost/sondages/${id}`, formData(values)) } as never);
+type View = { results: unknown; responses: { userId: string; comment: string | null }[]; missing: { id: string }[] };
+const view = (id: number, locals: App.Locals) => load({ locals, params: { id: String(id) }, url: new URL(`http://localhost/sondages/${id}`) } as never) as unknown as View;
+const lastPoll = () => db().select().from(schema.polls).all().at(-1)!;
+
+describe('sondages', () => {
+	it('un officier crée un sondage : questions numérotées, réponses vides retirées, journal', async () => {
+		const res = await create();
+		expect(res).toMatchObject({ status: 303, location: `/sondages/${lastPoll().id}` });
+		const poll = lastPoll();
+		expect(poll.questions).toEqual([
+			{ id: 'q1', text: 'Combien de raids par semaine ?', multiple: false, options: [{ id: 'q1o1', label: '2' }, { id: 'q1o2', label: '2 + 1 optionnel' }, { id: 'q1o3', label: '3' }] },
+			{ id: 'q2', text: 'Quels soirs ?', multiple: true, options: [{ id: 'q2o1', label: 'Mardi' }, { id: 'q2o2', label: 'Jeudi' }, { id: 'q2o3', label: 'Dimanche' }] }
+		]);
+		expect(poll).toMatchObject({ createdBy: 'chef', allowComment: true, results: 'voters', closesAt: null });
+		expect(db().select().from(schema.auditLog).all().some((e) => e.action === 'poll.create')).toBe(true);
+	});
+
+	it('refuse un sondage mal rempli', () => {
+		const tz = { timeZone: 'Europe/Paris', withQuestions: true };
+		const parse = (questions: unknown, extra: Record<string, string> = {}) => parsePollForm(formData({ title: 'T', questions: JSON.stringify(questions), ...extra }), tz);
+		expect(parse([])).toEqual({ error: 'Ajoute au moins une question.' });
+		expect(parse([{ text: 'Q', options: ['Seule'] }])).toMatchObject({ error: expect.stringContaining('au moins deux réponses') });
+		expect(parse([{ text: 'Q', options: ['Oui', 'oui'] }])).toMatchObject({ error: expect.stringContaining('deux fois') });
+		expect(parse([{ text: '', options: ['A', 'B'] }])).toMatchObject({ error: expect.stringContaining('Question') });
+		expect(parse([{ text: 'Q', options: ['A', 'B'] }], { closeDate: '2020-01-01' })).toEqual({ error: 'La date de clôture est déjà passée.' });
+		expect(parsePollForm(formData({ title: '', questions: '[]' }), tz)).toMatchObject({ error: expect.stringContaining('Titre') });
+	});
+
+	it('la clôture se lit dans le fuseau de la guilde', () => {
+		const parsed = parsePollForm(formData({ title: 'T', questions: JSON.stringify([{ text: 'Q', options: ['A', 'B'] }]), closeDate: '2027-01-15', closeTime: '21:00' }), {
+			timeZone: 'Europe/Paris',
+			withQuestions: true,
+			now: Date.UTC(2027, 0, 1)
+		});
+		expect('data' in parsed && parsed.data.closesAt?.toISOString()).toBe('2027-01-15T20:00:00.000Z');
+	});
+
+	it('un membre répond une fois, change sa réponse, et la retire', async () => {
+		const poll = lastPoll();
+		const pip = asMember('pip');
+		expect(pollsToAnswer('pip')).toBe(1);
+		// Une question sans réponse, deux choix pour une question à choix unique, une option inconnue.
+		expect(await act('vote', poll.id, pip, { q1: 'q1o1' })).toMatchObject({ status: 400, data: { error: 'Réponds à « Quels soirs ? ».' } });
+		expect(await act('vote', poll.id, pip, { q1: ['q1o1', 'q1o2'], q2: 'q2o1' })).toMatchObject({ status: 400, data: { error: expect.stringContaining('Une seule réponse') } });
+		expect(await act('vote', poll.id, pip, { q1: 'q9o9', q2: 'q2o1' })).toMatchObject({ status: 400, data: { error: expect.stringContaining('inconnue') } });
+
+		expect(await act('vote', poll.id, pip, { q1: 'q1o2', q2: ['q2o3', 'q2o1'], comment: ' Pas le vendredi. ' })).toEqual({ done: 'voted' });
+		expect(await act('vote', poll.id, pip, { q1: 'q1o3', q2: ['q2o1', 'q2o3'] })).toEqual({ done: 'updated' });
+		const rows = db().select().from(schema.pollResponses).all();
+		expect(rows).toHaveLength(1);
+		// Ordre des réponses proposées, commentaire retiré s'il est vide.
+		expect(rows[0]).toMatchObject({ userId: 'pip', answers: { q1: ['q1o3'], q2: ['q2o1', 'q2o3'] }, comment: null });
+		expect(pollsToAnswer('pip')).toBe(0);
+
+		expect(await act('withdraw', poll.id, pip)).toEqual({ done: 'withdrawn' });
+		expect(db().select().from(schema.pollResponses).all()).toHaveLength(0);
+		await act('vote', poll.id, pip, { q1: 'q1o2', q2: 'q2o2', comment: 'Pas le vendredi.' });
+		await act('vote', poll.id, asMember('ysolde'), { q1: 'q1o2', q2: ['q2o1', 'q2o2'] });
+	});
+
+	it('décompte et visibilité des résultats', async () => {
+		const poll = lastPoll();
+		const results = tally(poll, db().select().from(schema.pollResponses).all());
+		expect(results.voters).toBe(2);
+		expect(results.questions[0].options.map((o) => o.count)).toEqual([0, 2, 0]);
+		expect(results.questions[1].options.map((o) => o.count)).toEqual([1, 2, 0]);
+
+		expect(canSeeResults(poll, { officer: false, answered: false })).toBe(false);
+		expect(canSeeResults(poll, { officer: false, answered: true })).toBe(true);
+		expect(canSeeResults({ ...poll, results: 'officers' }, { officer: false, answered: true })).toBe(false);
+		expect(canSeeResults({ ...poll, results: 'officers' }, { officer: true, answered: false })).toBe(true);
+		expect(canSeeResults({ ...poll, closedAt: new Date() }, { officer: false, answered: false })).toBe(true);
+
+		// Un membre qui n'a pas répondu ne voit ni résultats ni réponses des autres.
+		createUser('lys', []);
+		const lys = view(poll.id, asMember('lys'));
+		expect(lys.results).toBeNull();
+		expect(lys.responses).toEqual([]);
+		expect(lys.missing).toEqual([]);
+		// L'officier voit qui a répondu quoi, et qui manque (pas les anciens membres ni les invités).
+		const chef = view(poll.id, officer);
+		expect(chef.responses.map((r) => r.userId).sort()).toEqual(['pip', 'ysolde']);
+		expect(chef.responses.find((r) => r.userId === 'pip')?.comment).toBe('Pas le vendredi.');
+		expect(chef.missing.map((m) => m.id).sort()).toEqual(['chef', 'lys']);
+		expect(nonRespondents(poll.id).map((m) => m.id)).not.toContain('parti');
+	});
+
+	it('les questions se figent à la première réponse', async () => {
+		const poll = lastPoll();
+		const other = JSON.stringify([{ text: 'Autre ?', options: ['A', 'B'] }]);
+		expect(await act('edit', poll.id, officer, { title: 'Raids 2027', questions: other, results: 'officers' })).toEqual({ done: 'edited' });
+		const after = getPoll(poll.id)!;
+		expect(after).toMatchObject({ title: 'Raids 2027', results: 'officers', allowComment: false });
+		expect(after.questions).toEqual(poll.questions);
+	});
+
+	it('clos : plus de réponse ni de changement ; rouvert : de nouveau ouvert', async () => {
+		const poll = lastPoll();
+		expect(await act('close', poll.id, officer)).toEqual({ done: 'closed' });
+		expect(isOpen(getPoll(poll.id)!)).toBe(false);
+		expect(await act('vote', poll.id, asMember('lys'), { q1: 'q1o1', q2: 'q2o1' })).toMatchObject({ status: 400, data: { error: expect.stringContaining('clos') } });
+		expect(await act('withdraw', poll.id, asMember('pip'))).toMatchObject({ status: 400 });
+		expect(listPolls('lys').find((p) => p.id === poll.id)).toMatchObject({ open: false, answered: false, responses: 2 });
+		expect(pollsToAnswer('lys')).toBe(0);
+
+		expect(await act('reopen', poll.id, officer)).toEqual({ done: 'reopened' });
+		expect(isOpen(getPoll(poll.id)!)).toBe(true);
+	});
+
+	it('une date de clôture passée ferme le sondage ; le rouvrir la retire', () => {
+		const poll = lastPoll();
+		db().update(schema.polls).set({ closesAt: new Date(Date.now() - 60_000) }).run();
+		const past = getPoll(poll.id)!;
+		expect(isOpen(past)).toBe(false);
+		expect(setClosed(past, false).closesAt).toBeNull();
+	});
+
+	it('l’admin local crée un sondage mais n’y répond pas', async () => {
+		expect(await create({ title: 'Sondage admin' }, asAdmin())).toMatchObject({ status: 303 });
+		expect(lastPoll()).toMatchObject({ createdBy: 'admin-local', createdByName: 'admin' });
+	});
+
+	it('annonce sur Discord avec @everyone, sans bloquer la création si Discord refuse', async () => {
+		setDiscord({ clientId: '111111111111111111', clientSecret: 'secret-secret-123', guildId: '222222222222222222', botToken: 'jeton' });
+		const calls: { url: string; body: Record<string, unknown> }[] = [];
+		vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+			calls.push({ url, body: JSON.parse(String(init.body)) });
+			return Response.json({ id: '9001' });
+		});
+		await create({ title: 'Annonce', channelId: '555', everyone: 'on' });
+		expect(calls[0].url).toContain('/channels/555/messages');
+		expect(calls[0].body).toMatchObject({ content: expect.stringMatching(/^@everyone Nouveau sondage : \*\*Annonce\*\*\. Réponds sur .*\/sondages\/\d+/), allowed_mentions: { parse: ['roles', 'everyone'] } });
+		expect(lastPoll()).toMatchObject({ discordChannelId: '555', discordMessageId: '9001' });
+
+		vi.stubGlobal('fetch', async () => new Response('{}', { status: 500 }));
+		const res = await create({ title: 'Annonce ratée', channelId: '555' });
+		expect(res).toMatchObject({ status: 303, location: expect.stringMatching(/^\/sondages\/\d+\?annonce=/) });
+		vi.unstubAllGlobals();
+	});
+
+	it('supprimer un sondage efface ses réponses', async () => {
+		const poll = db().select().from(schema.polls).all()[0];
+		try {
+			await act('delete', poll.id, officer);
+		} catch {
+			// redirection vers /sondages
+		}
+		expect(getPoll(poll.id)).toBeUndefined();
+		expect(db().select().from(schema.pollResponses).all()).toHaveLength(0);
+		expect(db().select().from(schema.auditLog).all().find((e) => e.action === 'poll.delete')?.details).toEqual({ reponses: 2 });
+	});
+});

@@ -311,6 +311,38 @@ export function seedDemo(now = Date.now()): DemoEvent[] {
 	order('Pipwick', 3275, 'Bandage en lin', 'first-aid', { quantity: 20, materials: true, status: 'delivered', takenBy: demoUserId('Ysolde'), createdAt: new Date(now - 20 * DAY), closedAt: new Date(now - 18 * DAY), rating: 'up', ratedAt: new Date(now - 18 * DAY) });
 	order('Aldren', 2329, 'Élixir de force du lion', 'alchemy', { quantity: 5, materials: true, commission: 2000, status: 'delivered', takenBy: demoUserId('Ysolde'), createdAt: new Date(now - 2 * DAY), closedAt: new Date(now - DAY) });
 
+	// Sondage sur l'organisation des raids : la plupart ont répondu, pas Pipwick (profil membre de la démo).
+	const poll = db()
+		.insert(schema.polls)
+		.values({
+			title: 'Organisation des raids de 2027',
+			description: 'On cale le rythme des raids pour la rentrée de janvier. Tu peux changer ta réponse jusqu’à la clôture.',
+			questions: [
+				{ id: 'q1', text: 'Combien de raids par semaine ?', multiple: false, options: [{ id: 'q1o1', label: '2 soirs' }, { id: 'q1o2', label: '2 soirs + 1 optionnel' }, { id: 'q1o3', label: '3 soirs' }] },
+				{ id: 'q2', text: 'Quels soirs te conviennent ?', multiple: true, options: [{ id: 'q2o1', label: 'Mardi' }, { id: 'q2o2', label: 'Mercredi' }, { id: 'q2o3', label: 'Jeudi' }, { id: 'q2o4', label: 'Dimanche' }] },
+				{ id: 'q3', text: 'Quels horaires ?', multiple: false, options: [{ id: 'q3o1', label: '20 h 30 – 23 h 30' }, { id: 'q3o2', label: '21 h – minuit' }] }
+			],
+			closesAt: new Date(now + 6 * DAY),
+			createdBy: demoUserId('Aldren'),
+			createdByName: 'Aldren',
+			createdAt: new Date(now - 2 * DAY)
+		})
+		.returning()
+		.get();
+	const answers: [string, string, string[], string, string | null][] = [
+		['Thorgrim', 'q1o2', ['q2o1', 'q2o3'], 'q3o2', null],
+		['Lysandre', 'q1o1', ['q2o3', 'q2o4'], 'q3o1', 'Le dimanche je préfère commencer plus tôt.'],
+		['Brunhild', 'q1o2', ['q2o1', 'q2o3', 'q2o4'], 'q3o2', null],
+		['Ysolde', 'q1o3', ['q2o1', 'q2o2', 'q2o3'], 'q3o2', null],
+		['Veyra', 'q1o2', ['q2o3', 'q2o4'], 'q3o1', 'Je serai absente la première semaine de janvier.']
+	];
+	answers.forEach(([pseudo, q1, q2, q3, comment], i) =>
+		db()
+			.insert(schema.pollResponses)
+			.values({ pollId: poll.id, userId: demoUserId(pseudo), answers: { q1: [q1], q2, q3: [q3] }, comment, updatedAt: new Date(now - (i + 1) * 3_600_000) })
+			.run()
+	);
+
 	APPLICANTS.forEach(([pseudo, [name, surname, race, cls, spec, role, level], answers, votes], i) => {
 		const userId = demoUserId(pseudo);
 		db().insert(schema.users).values({ discordId: userId, discordUsername: pseudo.toLowerCase(), displayName: pseudo, roles: [], inGuild: false }).run();

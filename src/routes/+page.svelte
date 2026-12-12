@@ -35,6 +35,11 @@
 					<a class="button" href="/persos">Mes persos</a>
 					<a class="button secondary" href="/roster">Roster</a>
 				</div>
+				{#if data.pendingPoll}
+					<a class="poll-reminder" href="/sondages/{data.pendingPoll.id}">
+						Sondage : <strong>{data.pendingPoll.title}</strong>{data.pendingPoll.others ? ` (et ${data.pendingPoll.others} autre${data.pendingPoll.others > 1 ? 's' : ''})` : ''} attend ta réponse →
+					</a>
+				{/if}
 			</div>
 			{#if next}
 				<a class="card next" href="/sorties/{next.id}">
@@ -457,5 +462,19 @@
 		.roles {
 			grid-column: 1 / -1;
 		}
+	}
+	.poll-reminder {
+		display: inline-block;
+		margin-top: 0.875rem;
+		padding: 0.5rem 0.875rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 999px;
+		background: rgb(0 0 0 / 0.35);
+		color: var(--text);
+		font-size: 0.9375rem;
+		text-decoration: none;
+	}
+	.poll-reminder:hover {
+		border-color: var(--gold);
 	}
 </style>
