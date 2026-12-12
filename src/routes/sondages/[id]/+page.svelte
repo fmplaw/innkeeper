@@ -40,9 +40,9 @@
 	}
 </script>
 
-<svelte:head><title>{poll.title} · Sondages · {cfg.guild.name}</title></svelte:head>
+<svelte:head><title>{poll.title} · {cfg.guild.name}</title></svelte:head>
 
-<p class="back"><a href="/sondages">← Sondages</a></p>
+<p class="back">{#if data.officer}<a href="/admin/sondages">← Admin · Sondages</a>{:else}<a href="/">← Accueil</a>{/if}</p>
 <div class="page-head">
 	<div>
 		<h1>{poll.title}</h1>

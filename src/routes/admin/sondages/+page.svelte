@@ -5,14 +5,14 @@
 	type Item = (typeof data.open)[number];
 </script>
 
-<svelte:head><title>Sondages · {cfg.guild.name}</title></svelte:head>
+<svelte:head><title>Sondages · Admin · {cfg.guild.name}</title></svelte:head>
 
 <div class="page-head">
 	<div>
 		<h1>Sondages</h1>
-		<p class="sub">Donne ton avis sur l'organisation de la guilde. Tu peux changer ta réponse tant que le sondage est ouvert.</p>
+		<p class="sub">Interroge la guilde (rythme des raids, horaires…). Un sondage ouvert est mis en avant sur l'accueil des membres.</p>
 	</div>
-	{#if data.officer}<a class="button" href="/sondages/nouveau">Nouveau sondage</a>{/if}
+	<a class="button" href="/admin/sondages/nouveau">Nouveau sondage</a>
 </div>
 
 {#snippet item(p: Item)}
@@ -24,9 +24,6 @@
 				{p.responses > 1 ? 'réponses' : 'réponse'}
 				{#if p.open && p.closesAt}· jusqu'au {day.format(p.closesAt)}{:else if !p.open}· clos{/if}
 			</span>
-			{#if data.voter}
-				{#if p.answered}<span class="badge good">Répondu</span>{:else if p.open}<span class="badge warn">À répondre</span>{/if}
-			{/if}
 		</a>
 	</li>
 {/snippet}
@@ -36,7 +33,7 @@
 	{#if data.open.length}
 		<ul class="list">{#each data.open as p (p.id)}{@render item(p)}{/each}</ul>
 	{:else}
-		<p class="muted">Aucun sondage en cours.{#if data.officer} Lance le premier avec « Nouveau sondage ».{/if}</p>
+		<p class="muted">Aucun sondage en cours.</p>
 	{/if}
 </section>
 

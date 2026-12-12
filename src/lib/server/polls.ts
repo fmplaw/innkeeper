@@ -253,9 +253,15 @@ export function listPolls(userId: string | null) {
 	return polls.map((p) => ({ ...p, open: isOpen(p), answered: mine.has(p.id), responses: responseCount(p.id) }));
 }
 
-/** Sondages ouverts auxquels le joueur n'a pas encore répondu (pastille du menu, rappel de l'accueil). */
-export function pollsToAnswer(userId: string) {
-	return listPolls(userId).filter((p) => p.open && !p.answered).length;
+/**
+ * Sondages ouverts mis en avant sur l'accueil : ceux sans réponse du joueur d'abord, puis par
+ * clôture la plus proche. Pas de lien dans le menu : un sondage ne sert que quelques fois par an.
+ */
+export function homePolls(userId: string) {
+	return listPolls(userId)
+		.filter((p) => p.open)
+		.sort((a, b) => Number(a.answered) - Number(b.answered) || (a.closesAt?.getTime() ?? Infinity) - (b.closesAt?.getTime() ?? Infinity))
+		.map((p) => ({ id: p.id, title: p.title, closesAt: p.closesAt, answered: p.answered, visibleResults: p.results === 'voters' }));
 }
 
 /** Les résultats sont-ils visibles ? Officiers toujours ; sinon après avoir répondu ou à la clôture. */
