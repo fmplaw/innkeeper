@@ -6,7 +6,7 @@
 
 	type Link = { href: string; label: string; icon: GlyphName; badge?: number };
 
-	// Quinze pages rangées par usage : le quotidien d'abord, les réglages techniques à la fin.
+	// Pages rangées par usage : le quotidien d'abord, les réglages techniques à la fin.
 	const groups = $derived<{ label: string; links: Link[] }[]>([
 		{
 			label: 'La guilde',
@@ -23,6 +23,7 @@
 			links: [
 				{ href: '/admin/rosters', label: 'Rosters', icon: 'list' },
 				{ href: '/admin/sorties', label: 'Sorties', icon: 'calendar' },
+				{ href: '/admin/sondages', label: 'Sondages', icon: 'checks' },
 				{ href: '/admin/commandes', label: 'Commandes de craft', icon: 'package' },
 				{ href: '/admin/import', label: 'Import du jeu', icon: 'upload' }
 			]

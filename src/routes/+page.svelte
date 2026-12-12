@@ -18,6 +18,7 @@
 	const presentClasses = $derived(cfg.classes.filter((c) => data.stats?.byClass[c.id]));
 	const member = $derived(data.user);
 	const next = $derived(data.nextOuting);
+	const pollDate = $derived(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: data.timezone }));
 	const nextDate = $derived(
 		new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: data.timezone })
 	);
@@ -35,11 +36,6 @@
 					<a class="button" href="/persos">Mes persos</a>
 					<a class="button secondary" href="/roster">Roster</a>
 				</div>
-				{#if data.pendingPoll}
-					<a class="poll-reminder" href="/sondages/{data.pendingPoll.id}">
-						Sondage : <strong>{data.pendingPoll.title}</strong>{data.pendingPoll.others ? ` (et ${data.pendingPoll.others} autre${data.pendingPoll.others > 1 ? 's' : ''})` : ''} attend ta réponse →
-					</a>
-				{/if}
 			</div>
 			{#if next}
 				<a class="card next" href="/sorties/{next.id}">
@@ -83,6 +79,21 @@
 </section>
 
 <div class="wrap">
+	{#each data.polls as p (p.id)}
+		<section class="poll-band" class:done={p.answered} aria-label="Sondage en cours">
+			<span class="poll-icon"><Glyph name="checks" size={22} /></span>
+			<div class="poll-text">
+				<p class="eyebrow">Sondage en cours{p.closesAt ? ` · jusqu'au ${pollDate.format(p.closesAt)}` : ''}</p>
+				<p class="poll-title">{p.title}</p>
+				{#if p.answered}<p class="muted small">Tu as répondu. Tu peux changer ta réponse jusqu'à la clôture.</p>{/if}
+			</div>
+			{#if p.answered}
+				<a class="button secondary" href="/sondages/{p.id}">{p.visibleResults ? 'Voir les résultats' : 'Modifier ma réponse'}</a>
+			{:else}
+				<a class="button" href="/sondages/{p.id}">Répondre</a>
+			{/if}
+		</section>
+	{/each}
 	{#if recruitment}
 		<section class="recruit" aria-label="Recrutement">
 			<div>
@@ -463,18 +474,56 @@
 			grid-column: 1 / -1;
 		}
 	}
-	.poll-reminder {
-		display: inline-block;
-		margin-top: 0.875rem;
-		padding: 0.5rem 0.875rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 999px;
-		background: rgb(0 0 0 / 0.35);
-		color: var(--text);
-		font-size: 0.9375rem;
-		text-decoration: none;
+	.poll-band {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1rem 1.25rem;
+		margin-bottom: 1.5rem;
+		padding: 1.125rem 1.5rem;
+		border: 1px solid color-mix(in oklab, var(--gold) 55%, transparent);
+		border-radius: var(--radius);
+		background: color-mix(in oklab, var(--gold) 9%, var(--surface));
+		box-shadow: var(--shadow);
 	}
-	.poll-reminder:hover {
-		border-color: var(--gold);
+	.poll-band.done {
+		border-color: var(--border);
+		background: var(--surface);
+		box-shadow: none;
+	}
+	.poll-icon {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		flex: none;
+		border-radius: 50%;
+		background: color-mix(in oklab, var(--gold) 20%, transparent);
+		color: var(--gold);
+	}
+	.done .poll-icon {
+		background: var(--tint);
+		color: var(--muted);
+	}
+	.poll-text {
+		flex: 1 1 16rem;
+		display: grid;
+		gap: 0.125rem;
+	}
+	.poll-text p {
+		margin: 0;
+	}
+	.poll-title {
+		font-family: var(--font-read);
+		font-size: 1.25rem;
+		font-weight: 600;
+	}
+	@media (max-width: 560px) {
+		.poll-band {
+			padding: 1rem 1.125rem;
+		}
+		.poll-icon {
+			display: none;
+		}
 	}
 </style>

@@ -162,7 +162,7 @@ La sortie est publiée dans le salon des sorties des membres, avec toi comme org
 
 ### Les sondages
 
-Page **Sondages** : les officiers y demandent l'avis de la guilde, par exemple sur le nombre de raids par semaine ou les horaires. Une pastille dans le menu et un rappel sur l'accueil signalent les sondages auxquels tu n'as pas encore répondu.
+Les officiers demandent parfois l'avis de la guilde, par exemple sur le nombre de raids par semaine ou les horaires. Tant qu'un sondage est ouvert, un bandeau l'annonce sur l'**accueil** : clique sur **Répondre**. Le lien est aussi dans l'annonce du bot sur Discord.
 
 - Coche tes réponses (une seule par question, ou plusieurs quand c'est indiqué), ajoute un commentaire si tu veux, puis **Envoyer ma réponse**.
 - Tant que le sondage est ouvert, tu peux revenir **changer ta réponse** ou la **retirer**.
@@ -268,7 +268,7 @@ Admin → **Sorties** contient aussi :
 
 ### Sondages
 
-Page **Sondages** → **Nouveau sondage** (officiers seulement) :
+Admin → **Sondages** → **Nouveau sondage** (officiers seulement). Les membres n'ont pas de lien dans le menu : un sondage ouvert est mis en avant sur leur accueil.
 
 1. **Titre** et présentation facultative.
 2. **Questions** : pour chacune, le texte, « une seule réponse » ou « plusieurs réponses possibles », et de 2 à 12 réponses proposées (10 questions au plus). Les flèches changent l'ordre.

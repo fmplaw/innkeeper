@@ -6,7 +6,7 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ### Ajouté
 
-- **Sondages** : un officier crée un sondage d'une ou plusieurs questions (une réponse ou plusieurs possibles), avec un champ libre facultatif, une date de clôture facultative et le choix de montrer les résultats aux membres après leur réponse ou seulement aux officiers. Chaque membre répond une fois avec son compte et peut changer ou retirer sa réponse tant que le sondage est ouvert. Les officiers voient qui a répondu quoi, qui n'a pas encore répondu (mentions à copier pour Discord), et peuvent clore, rouvrir, modifier ou supprimer le sondage. Pastille dans le menu et rappel sur l'accueil pour les sondages sans réponse, annonce facultative sur Discord avec @everyone.
+- **Sondages** : dans Admin → Sondages, un officier crée un sondage d'une ou plusieurs questions (une réponse ou plusieurs possibles), avec un champ libre facultatif, une date de clôture facultative et le choix de montrer les résultats aux membres après leur réponse ou seulement aux officiers. Chaque membre répond une fois avec son compte et peut changer ou retirer sa réponse tant que le sondage est ouvert. Les officiers voient qui a répondu quoi, qui n'a pas encore répondu (mentions à copier pour Discord), et peuvent clore, rouvrir, modifier ou supprimer le sondage. Pas de lien dans le menu : un sondage ouvert est mis en avant par un bandeau sur l'accueil des membres (« Répondre », puis « Voir les résultats » une fois répondu). Annonce facultative sur Discord avec @everyone.
 
 ## [0.19.0] - 2026-12-11
 

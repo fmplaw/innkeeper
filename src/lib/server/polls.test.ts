@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { actions as newActions } from '../../routes/sondages/nouveau/+page.server';
+import { actions as newActions } from '../../routes/admin/sondages/nouveau/+page.server';
 import { actions, load } from '../../routes/sondages/[id]/+page.server';
 import { asAdmin, asMember, createUser, formData, horde } from '../../test/helpers';
 import { db, schema } from './db';
-import { canSeeResults, getPoll, isOpen, listPolls, nonRespondents, parsePollForm, pollsToAnswer, setClosed, tally } from './polls';
+import { canSeeResults, getPoll, isOpen, listPolls, nonRespondents, parsePollForm, homePolls, setClosed, tally } from './polls';
 import { setDiscord } from './settings';
 
 horde();
@@ -71,7 +71,7 @@ describe('sondages', () => {
 	it('un membre répond une fois, change sa réponse, et la retire', async () => {
 		const poll = lastPoll();
 		const pip = asMember('pip');
-		expect(pollsToAnswer('pip')).toBe(1);
+		expect(homePolls('pip')).toEqual([{ id: poll.id, title: 'Organisation des raids', closesAt: null, answered: false, visibleResults: true }]);
 		// Une question sans réponse, deux choix pour une question à choix unique, une option inconnue.
 		expect(await act('vote', poll.id, pip, { q1: 'q1o1' })).toMatchObject({ status: 400, data: { error: 'Réponds à « Quels soirs ? ».' } });
 		expect(await act('vote', poll.id, pip, { q1: ['q1o1', 'q1o2'], q2: 'q2o1' })).toMatchObject({ status: 400, data: { error: expect.stringContaining('Une seule réponse') } });
@@ -83,7 +83,7 @@ describe('sondages', () => {
 		expect(rows).toHaveLength(1);
 		// Ordre des réponses proposées, commentaire retiré s'il est vide.
 		expect(rows[0]).toMatchObject({ userId: 'pip', answers: { q1: ['q1o3'], q2: ['q2o1', 'q2o3'] }, comment: null });
-		expect(pollsToAnswer('pip')).toBe(0);
+		expect(homePolls('pip')[0].answered).toBe(true);
 
 		expect(await act('withdraw', poll.id, pip)).toEqual({ done: 'withdrawn' });
 		expect(db().select().from(schema.pollResponses).all()).toHaveLength(0);
@@ -134,7 +134,7 @@ describe('sondages', () => {
 		expect(await act('vote', poll.id, asMember('lys'), { q1: 'q1o1', q2: 'q2o1' })).toMatchObject({ status: 400, data: { error: expect.stringContaining('clos') } });
 		expect(await act('withdraw', poll.id, asMember('pip'))).toMatchObject({ status: 400 });
 		expect(listPolls('lys').find((p) => p.id === poll.id)).toMatchObject({ open: false, answered: false, responses: 2 });
-		expect(pollsToAnswer('lys')).toBe(0);
+		expect(homePolls('lys')).toEqual([]);
 
 		expect(await act('reopen', poll.id, officer)).toEqual({ done: 'reopened' });
 		expect(isOpen(getPoll(poll.id)!)).toBe(true);

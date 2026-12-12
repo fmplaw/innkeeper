@@ -66,7 +66,7 @@
 
 	<div class="row">
 		<button>Publier le sondage</button>
-		<a class="button secondary" href="/sondages">Annuler</a>
+		<a class="button secondary" href="/admin/sondages">Annuler</a>
 	</div>
 </form>
 

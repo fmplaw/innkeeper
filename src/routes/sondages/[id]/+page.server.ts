@@ -98,6 +98,6 @@ export const actions: Actions = {
 		const reponses = responseCount(poll.id);
 		deletePoll(poll.id);
 		audit(locals, 'poll.delete', { label: poll.title }, { reponses });
-		redirect(303, '/sondages');
+		redirect(303, '/admin/sondages');
 	}
 };
