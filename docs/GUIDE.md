@@ -10,6 +10,7 @@ Ce guide explique comment utiliser au quotidien le site de ta guilde, propulsé 
   - [La banque de guilde](#la-banque-de-guilde)
   - [Les sorties](#les-sorties)
   - [Proposer une sortie](#proposer-une-sortie)
+  - [Les sondages](#les-sondages)
 - [Pour les candidats](#pour-les-candidats)
 - [Pour les officiers](#pour-les-officiers)
 - [Pour l'admin du site](#pour-ladmin-du-site)
@@ -159,6 +160,16 @@ La case **« Prévenir tout le monde »**, cochée par défaut, fait répondre l
 
 La sortie est publiée dans le salon des sorties des membres, avec toi comme organisateur. Depuis sa page, tu peux la **modifier** (titre, description, date, heures de début et de fin) ou la **supprimer**. Tu peux avoir **trois sorties à venir** au plus en même temps.
 
+### Les sondages
+
+Page **Sondages** : les officiers y demandent l'avis de la guilde, par exemple sur le nombre de raids par semaine ou les horaires. Une pastille dans le menu et un rappel sur l'accueil signalent les sondages auxquels tu n'as pas encore répondu.
+
+- Coche tes réponses (une seule par question, ou plusieurs quand c'est indiqué), ajoute un commentaire si tu veux, puis **Envoyer ma réponse**.
+- Tant que le sondage est ouvert, tu peux revenir **changer ta réponse** ou la **retirer**.
+- Selon le choix de l'officier, les résultats s'affichent une fois ta réponse envoyée (et pour tout le monde à la clôture), ou restent réservés aux officiers.
+
+Les officiers voient ta réponse avec ton nom. Il faut un compte sur le site pour répondre.
+
 ---
 
 ## Pour les candidats
@@ -254,6 +265,19 @@ Admin → **Sorties** contient aussi :
 
 - les **salons** des sorties officielles et des sorties membres ;
 - les **images des sorties** : affichées sur Discord et sur le site. Chaque donjon et chaque raid a déjà son image officielle de Blizzard. Tu peux la remplacer par la tienne, ou donner une image à un type de sortie (quêtes, farm, JcJ…) : vrai fichier PNG, JPEG ou WebP, dont l’extension correspond au contenu ; 2 Mo au plus, format 16:9 conseillé. N'utilise que des images que la guilde a le droit de diffuser. Le bouton **Revenir à l’image officielle** retire ton image d'une instance.
+
+### Sondages
+
+Page **Sondages** → **Nouveau sondage** (officiers seulement) :
+
+1. **Titre** et présentation facultative.
+2. **Questions** : pour chacune, le texte, « une seule réponse » ou « plusieurs réponses possibles », et de 2 à 12 réponses proposées (10 questions au plus). Les flèches changent l'ordre.
+3. **Champ libre** « Autre chose à dire ? » (coché par défaut).
+4. **Résultats** : visibles par chaque membre après sa réponse et par tous à la clôture, ou seulement par les officiers.
+5. **Clôture** facultative, à l'heure de la guilde. Sans date, le sondage reste ouvert jusqu'à ce qu'un officier le clôture.
+6. **Annonce sur Discord** (si le bot est configuré) : choisis un salon, et coche « Prévenir tout le monde » pour un @everyone. Le bot doit pouvoir écrire dans ce salon, et avoir « Mentionner @everyone » pour que la mention notifie.
+
+Sur la page du sondage, les officiers voient les résultats, **qui a répondu quoi** (avec les commentaires) et **qui n'a pas encore répondu**, parmi les membres qui ont un compte sur le site. Le bouton **Copier les mentions pour Discord** permet de les relancer. **Clore maintenant**, **Rouvrir**, **Modifier** et **Supprimer** sont notés dans le journal. Les questions ne changent plus dès la première réponse ; le titre, la présentation, la visibilité des résultats et la clôture restent modifiables.
 
 ### Commandes de craft (salon Discord)
 

@@ -25,7 +25,8 @@
 					{ href: '/sorties', label: 'Sorties', icon: 'calendar' },
 					{ href: '/roster', label: 'Roster', icon: 'users' },
 					{ href: '/artisans', label: 'Artisans', icon: 'hammer' },
-					{ href: '/commandes', label: 'Commandes', icon: 'package', badge: data.craftOrders }
+					{ href: '/commandes', label: 'Commandes', icon: 'package', badge: data.craftOrders },
+					{ href: '/sondages', label: 'Sondages', icon: 'checks', badge: data.polls }
 				] as const)
 			: []),
 		...(data.hasBank ? ([{ href: '/banque', label: 'Banque', icon: 'coins' }] as const) : []),

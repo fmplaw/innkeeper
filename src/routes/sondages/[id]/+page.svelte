@@ -1,0 +1,393 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import PollEditor from '$lib/components/PollEditor.svelte';
+	import { keepValues } from '$lib/forms';
+
+	let { data, form } = $props();
+	const cfg = $derived(data.config);
+	const poll = $derived(data.poll);
+	const when = $derived(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: data.timezone }));
+	const short = $derived(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: data.timezone }));
+	const DONE: Record<string, string> = {
+		voted: 'Réponse enregistrée. Tu peux la changer tant que le sondage est ouvert.',
+		updated: 'Réponse modifiée.',
+		withdrawn: 'Réponse retirée.',
+		edited: 'Sondage modifié.',
+		closed: 'Sondage clos : les réponses ne peuvent plus changer.',
+		reopened: 'Sondage rouvert.'
+	};
+	const chosen = (qid: string, oid: string) => Boolean(data.mine?.answers[qid]?.includes(oid));
+	const label = (qid: string, oid: string) => poll.questions.find((q) => q.id === qid)?.options.find((o) => o.id === oid)?.label ?? '?';
+	const pct = (n: number) => (data.results?.voters ? Math.round((n / data.results.voters) * 100) : 0);
+	const top = (counts: number[]) => Math.max(...counts);
+
+	// Valeurs du formulaire de modification : date et heure de clôture dans le fuseau de la guilde.
+	const closeParts = $derived.by(() => {
+		if (!poll.closesAt) return { date: '', time: '23:59' };
+		const p = Object.fromEntries(
+			new Intl.DateTimeFormat('en-CA', { timeZone: data.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+				.formatToParts(poll.closesAt)
+				.map((x) => [x.type, x.value])
+		);
+		return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+	});
+
+	let copied = $state(false);
+	async function copyMentions() {
+		await navigator.clipboard.writeText(data.missing.map((m) => `<@${m.id}>`).join(' '));
+		copied = true;
+		setTimeout(() => (copied = false), 2000);
+	}
+</script>
+
+<svelte:head><title>{poll.title} · Sondages · {cfg.guild.name}</title></svelte:head>
+
+<p class="back"><a href="/sondages">← Sondages</a></p>
+<div class="page-head">
+	<div>
+		<h1>{poll.title}</h1>
+		<p class="sub">
+			{#if data.open}
+				<span class="badge good">Ouvert</span>
+				{poll.closesAt ? `jusqu'au ${when.format(poll.closesAt)}` : 'sans date de clôture'} ·
+			{:else}
+				<span class="badge plain">Clos</span>
+			{/if}
+			{data.responseCount}
+			{data.responseCount > 1 ? 'réponses' : 'réponse'} · proposé par {poll.createdByName}
+		</p>
+	</div>
+</div>
+
+{#if data.announceProblem}<p class="notice warn">Le sondage est publié, mais le bot n'a pas pu l'annoncer sur Discord : {data.announceProblem}.</p>{/if}
+{#if form?.error}<p class="notice bad">{form.error}</p>{/if}
+{#if form?.done}<p class="notice ok">{DONE[form.done]}</p>{/if}
+
+{#if poll.description}<p class="description">{poll.description}</p>{/if}
+
+{#if data.voter && data.open}
+	<form method="POST" action="?/vote" use:enhance={keepValues} class="card vote">
+		<h2>{data.mine ? 'Ta réponse' : 'Réponds au sondage'}</h2>
+		{#each poll.questions as q (q.id)}
+			<fieldset>
+				<legend>{q.text}{#if q.multiple}<span class="muted small"> · plusieurs réponses possibles</span>{/if}</legend>
+				{#each q.options as o (o.id)}
+					<label class="choice">
+						<input type={q.multiple ? 'checkbox' : 'radio'} name={q.id} value={o.id} checked={chosen(q.id, o.id)} required={!q.multiple} />
+						{o.label}
+					</label>
+				{/each}
+			</fieldset>
+		{/each}
+		{#if poll.allowComment}
+			<div>
+				<label for="comment">Autre chose à dire ? (facultatif)</label>
+				<textarea id="comment" name="comment" rows="3" maxlength="500" value={data.mine?.comment ?? ''}></textarea>
+			</div>
+		{/if}
+		<div class="row">
+			<button>{data.mine ? 'Modifier ma réponse' : 'Envoyer ma réponse'}</button>
+			{#if data.mine}<span class="muted small">Répondu le {short.format(data.mine.updatedAt)}</span>{/if}
+		</div>
+	</form>
+	{#if data.mine}
+		<form method="POST" action="?/withdraw" use:enhance class="withdraw">
+			<button class="link">Retirer ma réponse</button>
+		</form>
+	{/if}
+{:else if data.voter && data.mine}
+	<section class="card mine">
+		<h2>Ta réponse</h2>
+		<ul>
+			{#each poll.questions as q (q.id)}<li><strong>{q.text}</strong> : {(data.mine.answers[q.id] ?? []).map((o) => label(q.id, o)).join(', ')}</li>{/each}
+		</ul>
+		{#if data.mine.comment}<p class="comment">« {data.mine.comment} »</p>{/if}
+	</section>
+{:else if !data.voter && data.open}
+	<p class="notice">Connecte-toi avec ton compte Discord pour répondre.</p>
+{/if}
+
+{#if data.results}
+	<section class="card results">
+		<h2>Résultats</h2>
+		{#if !data.officer && poll.results === 'voters' && data.open}<p class="muted small">Résultats provisoires : le sondage est encore ouvert.</p>{/if}
+		{#if data.officer && poll.results === 'officers'}<p class="muted small">Les membres ne voient pas ces résultats : ils sont réservés aux officiers.</p>{/if}
+		{#each data.results.questions as q (q.id)}
+			{@const best = top(q.options.map((o) => o.count))}
+			<div class="question">
+				<h3>{q.text}</h3>
+				<ul class="bars">
+					{#each q.options as o (o.id)}
+						<li class:lead={best > 0 && o.count === best}>
+							<span class="opt">{o.label}</span>
+							<span class="track" aria-hidden="true"><span class="fill" style:width="{pct(o.count)}%"></span></span>
+							<span class="num">{o.count} <span class="muted">({pct(o.count)} %)</span></span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/each}
+		<p class="muted small">{data.results.voters} {data.results.voters > 1 ? 'votants' : 'votant'}{#if poll.questions.some((q) => q.multiple)}, plusieurs réponses possibles à certaines questions{/if}.</p>
+	</section>
+{:else if data.voter && !data.officer}
+	<p class="muted">
+		{poll.results === 'officers' ? 'Les résultats de ce sondage sont réservés aux officiers.' : 'Les résultats s’affichent une fois ta réponse envoyée.'}
+	</p>
+{/if}
+
+{#if data.officer}
+	<section class="card">
+		<h2>Qui a répondu quoi</h2>
+		{#if data.responses.length}
+			<div class="scroll">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col">Membre</th>
+							{#each poll.questions as q (q.id)}<th scope="col">{q.text}</th>{/each}
+							{#if poll.allowComment}<th scope="col">Commentaire</th>{/if}
+							<th scope="col">Le</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.responses as r (r.userId)}
+							<tr>
+								<td><a href="/joueurs/{r.userId}">{r.name}</a></td>
+								{#each poll.questions as q (q.id)}<td>{(r.answers[q.id] ?? []).map((o) => label(q.id, o)).join(', ')}</td>{/each}
+								{#if poll.allowComment}<td class="comment-cell">{r.comment ?? ''}</td>{/if}
+								<td class="muted nowrap">{short.format(r.updatedAt)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<p class="muted">Personne n'a encore répondu.</p>
+		{/if}
+
+		<h3 class="missing-title">Pas encore répondu ({data.missing.length})</h3>
+		{#if data.missing.length}
+			<p class="names">{#each data.missing as m, i (m.id)}<a href="/joueurs/{m.id}">{m.name}</a>{i < data.missing.length - 1 ? ', ' : ''}{/each}</p>
+			<button type="button" class="secondary small" onclick={copyMentions}>{copied ? 'Mentions copiées' : 'Copier les mentions pour Discord'}</button>
+			<p class="muted small">Seuls les membres qui ont un compte sur le site peuvent répondre ; Admin → Joueurs liste ceux qui n'en ont pas.</p>
+		{:else}
+			<p class="muted">Tous les membres inscrits sur le site ont répondu.</p>
+		{/if}
+	</section>
+
+	<section class="card manage">
+		<h2>Gérer le sondage</h2>
+		<div class="row">
+			{#if data.open}
+				<form method="POST" action="?/close" use:enhance><button class="secondary">Clore maintenant</button></form>
+			{:else}
+				<form method="POST" action="?/reopen" use:enhance><button class="secondary">Rouvrir</button></form>
+			{/if}
+			<form
+				method="POST"
+				action="?/delete"
+				use:enhance={({ cancel }) => {
+					if (!confirm(`Supprimer le sondage « ${poll.title} » et ses ${data.responseCount} réponses ?`)) cancel();
+				}}
+			>
+				<button class="danger">Supprimer</button>
+			</form>
+		</div>
+		<details open={Boolean(form?.editing)}>
+			<summary>Modifier le sondage</summary>
+			<form method="POST" action="?/edit" use:enhance={keepValues} class="edit">
+				<div>
+					<label for="title">Titre</label>
+					<input id="title" name="title" maxlength="120" required value={poll.title} />
+				</div>
+				<div>
+					<label for="description">Présentation (facultatif)</label>
+					<textarea id="description" name="description" rows="3" maxlength="2000" value={poll.description ?? ''}></textarea>
+				</div>
+				<PollEditor initial={poll.questions.map((q) => ({ text: q.text, multiple: q.multiple, options: q.options.map((o) => o.label) }))} locked={data.responseCount > 0} />
+				<label class="choice"><input type="checkbox" name="allowComment" checked={poll.allowComment} /> Champ libre « Autre chose à dire ? »</label>
+				<fieldset>
+					<legend>Résultats</legend>
+					<label class="choice"><input type="radio" name="results" value="voters" checked={poll.results === 'voters'} /> Visibles par chaque membre après sa réponse, et par tous à la clôture</label>
+					<label class="choice"><input type="radio" name="results" value="officers" checked={poll.results === 'officers'} /> Visibles seulement par les officiers</label>
+				</fieldset>
+				<div class="grid">
+					<div>
+						<label for="closeDate">Clôture (facultatif)</label>
+						<input id="closeDate" name="closeDate" type="date" value={closeParts.date} />
+					</div>
+					<div>
+						<label for="closeTime">Heure</label>
+						<input id="closeTime" name="closeTime" type="time" value={closeParts.time} />
+					</div>
+				</div>
+				<div class="row"><button>Enregistrer</button></div>
+			</form>
+		</details>
+	</section>
+{/if}
+
+<style>
+	.back {
+		margin: 0 0 0.5rem;
+	}
+	.sub .badge {
+		margin-right: 0.375rem;
+	}
+	.description {
+		max-width: 65ch;
+		white-space: pre-line;
+	}
+	.card {
+		display: grid;
+		gap: 1rem;
+		margin-top: 1.25rem;
+	}
+	h2,
+	h3 {
+		margin: 0;
+	}
+	h3 {
+		font-family: var(--font-body);
+		font-size: 1rem;
+	}
+	fieldset {
+		display: grid;
+		gap: 0.375rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	legend {
+		margin-bottom: 0.375rem;
+		font-family: var(--font-body);
+		font-size: 1rem;
+		font-weight: 600;
+		letter-spacing: 0;
+		text-transform: none;
+	}
+	.card > button,
+	.card > .row,
+	.card button.small {
+		justify-self: start;
+	}
+	.choice {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--text);
+		font-size: 1rem;
+		font-weight: 400;
+	}
+	.withdraw {
+		margin-top: 0.5rem;
+	}
+	.mine ul {
+		margin: 0;
+		padding-left: 1.25rem;
+	}
+	.comment {
+		margin: 0;
+		font-style: italic;
+	}
+	.question {
+		display: grid;
+		gap: 0.5rem;
+	}
+	.bars {
+		display: grid;
+		gap: 0.375rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.bars li {
+		display: grid;
+		grid-template-columns: minmax(8rem, 14rem) 1fr 6.5rem;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.track {
+		height: 0.625rem;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.fill {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--muted);
+	}
+	.lead .fill {
+		background: var(--gold);
+	}
+	.lead .opt {
+		font-weight: 600;
+	}
+	.num {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+	@media (max-width: 560px) {
+		.bars li {
+			grid-template-columns: 1fr auto;
+		}
+		.track {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+	}
+	.scroll {
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.9375rem;
+	}
+	th,
+	td {
+		padding: 0.5rem 0.625rem;
+		border-bottom: 1px solid var(--border);
+		text-align: left;
+		vertical-align: top;
+	}
+	th {
+		color: var(--muted);
+		font-weight: 500;
+	}
+	.comment-cell {
+		min-width: 12rem;
+		white-space: pre-line;
+	}
+	.nowrap {
+		white-space: nowrap;
+	}
+	.missing-title {
+		margin-top: 0.5rem;
+	}
+	.names {
+		margin: 0;
+	}
+	.manage .row form {
+		margin: 0;
+	}
+	details summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.edit {
+		display: grid;
+		gap: 1rem;
+		margin-top: 1rem;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 14rem));
+		gap: 0.75rem;
+	}
+	.small {
+		font-size: 0.875rem;
+	}
+</style>
