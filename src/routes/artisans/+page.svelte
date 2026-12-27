@@ -113,19 +113,30 @@
 				<h2>Recharges</h2>
 				<p class="muted small about">Les fabrications qu'un artisan ne peut refaire qu'au bout d'un ou plusieurs jours.</p>
 				<ul class="cooldowns">
-					{#each data.cooldowns as c (c.id)}
+					{#each data.cooldowns as c (c.key)}
 						<li>
 							<span class="craft">
-								<RecipeLink recipe={c} orderHref={data.canOrder && !c.item ? `/commandes/nouvelle?recette=${c.id}` : null} />
+								{#if c.grouped}
+									<strong>{c.name}</strong>
+									<span class="muted small note">{c.note}</span>
+								{:else}
+									<RecipeLink recipe={c} orderHref={data.canOrder && !c.item ? `/commandes/nouvelle?recette=${c.id}` : null} />
+								{/if}
 							</span>
 							<ul class="states">
 								{#each c.artisans as a (a.characterId)}
 									<li>
 										<a class="name class-ink" style:--c={classColor(cfg, a.class)} href="/joueurs/{a.playerId}">{a.name}</a>
 										{#if a.wait === null}<span class="badge plain">Pas relevé</span>
+										{:else if a.wait === 0 && a.stale}<span class="badge plain" title="Prêt au dernier relevé, mais il date de plus de 2 jours : la recharge a pu être relancée depuis.">Disponible (relevé ancien)</span>
 										{:else if a.wait === 0}<span class="badge good">Disponible</span>
 										{:else}<span class="badge plain">Dans {formatWait(a.wait)}</span>{/if}
 										{#if a.at}<span class="muted small">relevé le {day.format(a.at * 1000)}</span>{/if}
+										{#if a.known.length}
+											<span class="known">
+												{#each a.known as k (k.id)}<span class="tag"><RecipeLink recipe={{ id: k.id, name: k.short }} orderHref={data.canOrder ? `/commandes/nouvelle?recette=${k.id}` : null} /></span>{/each}
+											</span>
+										{/if}
 									</li>
 								{/each}
 							</ul>
@@ -216,6 +227,24 @@
 		border-bottom: 1px solid var(--border);
 	}
 	.craft :global(a.name) {
+		color: var(--text);
+	}
+	.craft .note {
+		display: block;
+		margin-top: 0.125rem;
+	}
+	.known {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+	.tag {
+		padding: 0.05rem 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		font-size: 0.8125rem;
+	}
+	.tag :global(a.name) {
 		color: var(--text);
 	}
 	.states {

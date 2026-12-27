@@ -4,6 +4,11 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ## [Non publié]
 
+### Modifié
+
+- **Recharges des transmutations** (page Artisans) : elles partagent une seule recharge, et tiennent donc sur une ligne « Transmutations », avec un délai par alchimiste et les transmutations qu'il connaît en étiquettes (un clic ouvre la commande). Plus de délai répété pour chaque recette.
+- **Relevé ancien** : un artisan prêt d'après un relevé de plus de 2 jours est marqué « Disponible (relevé ancien) », en gris, car il a pu fabriquer depuis.
+
 ### Ajouté
 
 - **Archiver un compte** (Admin → Joueurs, « Détail ») : pour un compte jamais vu dans la guilde ou inconnu des officiers. Il n'a plus accès au site et disparaît de toutes les pages, sans rôle d'ancien membre ni annonce de départ ; le bot lui retire ses rôles de membre et le rôle d'arrivée sur Discord (case décochable). Admin → Anciens membres a une partie « Comptes archivés » avec « Désarchiver ». Un compte archivé dont un perso apparaît dans la guilde en jeu est désarchivé tout seul, et les officiers sont prévenus.

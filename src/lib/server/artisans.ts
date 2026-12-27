@@ -1,5 +1,5 @@
 import { eq, isNull } from 'drizzle-orm';
-import { COOLDOWN_CRAFTS, fixClockWrap } from '$lib/game/cooldowns';
+import { COOLDOWN_CRAFTS, COOLDOWN_GROUPS, STALE_READING_S, fixClockWrap, shortCraftName, type CooldownCraft } from '$lib/game/cooldowns';
 import { PROFESSIONS } from '$lib/game/forever';
 import { db, schema } from './db';
 import type { ArmoryStatus, KnownRecipes, Recipe } from './db/schema';
@@ -67,18 +67,56 @@ export function artisansByProfession() {
 /**
  * Fabrications à longue recharge connues dans la guilde, avec l'état de chaque artisan : prêt d'abord,
  * puis le plus tôt prêt, puis ceux dont la recharge n'a pas été relevée. `wait` en secondes ; null :
- * jamais relevé (addon trop ancien).
+ * jamais relevé (addon trop ancien). Une recharge partagée (transmutations) tient sur une seule ligne,
+ * avec pour chaque artisan les fabrications qu'il connaît (`known`). `stale` : prêt, mais d'après un
+ * relevé de plus de 2 jours, la recharge a pu être relancée depuis.
  */
 export function craftCooldowns(professions = artisansByProfession(), now = Date.now()) {
 	const seconds = Math.floor(now / 1000);
-	return COOLDOWN_CRAFTS.map((craft) => {
-		const artisans = (professions.find((p) => p.id === craft.profession)?.artisans ?? []).flatMap((a) => {
-			const running = a.cooldowns?.list.find((c) => c.id === craft.id);
-			if (!running && !a.recipes.some((r) => r.id === craft.id)) return [];
-			const readyAt = running?.readyAt ? fixClockWrap(running.readyAt, a.cooldowns!.at) : 0;
-			const wait = a.cooldowns ? Math.max(0, readyAt - seconds) : null;
-			return [{ characterId: a.characterId, name: a.name, class: a.class, playerId: a.playerId, player: a.player, wait, at: a.cooldowns?.at ?? null }];
-		});
-		return { ...craft, artisans: artisans.sort((a, b) => (a.wait ?? 1e9) - (b.wait ?? 1e9) || a.name.localeCompare(b.name, 'fr')) };
-	}).filter((c) => c.artisans.length);
+	// Une ligne par fabrication, ou par groupe de recharge partagée, dans l'ordre de COOLDOWN_CRAFTS.
+	const lines: { key: string; crafts: CooldownCraft[] }[] = [];
+	for (const craft of COOLDOWN_CRAFTS) {
+		const key = craft.group ?? String(craft.id);
+		const line = lines.find((l) => l.key === key);
+		if (line) line.crafts.push(craft);
+		else lines.push({ key, crafts: [craft] });
+	}
+	return lines
+		.map(({ key, crafts }) => {
+			const [first] = crafts;
+			const group = first.group ? COOLDOWN_GROUPS[first.group] : null;
+			const ids = new Set(crafts.map((c) => c.id));
+			const artisans = (professions.find((p) => p.id === first.profession)?.artisans ?? []).flatMap((a) => {
+				const running = a.cooldowns?.list.filter((c) => ids.has(c.id)) ?? [];
+				const known = crafts.filter((c) => a.recipes.some((r) => r.id === c.id) || running.some((r) => r.id === c.id));
+				if (!known.length) return [];
+				const readyAt = Math.max(0, ...running.map((r) => (r.readyAt ? fixClockWrap(r.readyAt, a.cooldowns!.at) : 0)));
+				const wait = a.cooldowns ? Math.max(0, readyAt - seconds) : null;
+				const at = a.cooldowns?.at ?? null;
+				return [
+					{
+						characterId: a.characterId,
+						name: a.name,
+						class: a.class,
+						playerId: a.playerId,
+						player: a.player,
+						wait,
+						at,
+						stale: wait === 0 && at !== null && seconds - at > STALE_READING_S,
+						known: group ? known.map((c) => ({ id: c.id, name: c.name, short: shortCraftName(c.name) })) : []
+					}
+				];
+			});
+			return {
+				key,
+				id: first.id,
+				name: group?.name ?? first.name,
+				note: group?.note ?? null,
+				grouped: Boolean(group),
+				profession: first.profession,
+				item: first.item ?? false,
+				artisans: artisans.sort((a, b) => (a.wait ?? 1e9) - (b.wait ?? 1e9) || Number(a.stale) - Number(b.stale) || a.name.localeCompare(b.name, 'fr'))
+			};
+		})
+		.filter((c) => c.artisans.length);
 }

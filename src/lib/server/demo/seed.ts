@@ -64,8 +64,18 @@ const DEMO_RECIPES: Record<string, KnownRecipes[]> = {
 				R(17187, 'Transmutation d’arcanite'),
 				R(17559, 'Transmutation de l’Air en Feu')
 			],
-			// Recharges de l'addon 1.5 : l'arcanite vient d'être transmutée, l'Air en Feu est prêt.
+			// Recharges de l'addon 1.5 : l'arcanite vient d'être transmutée, ce qui bloque aussi l'Air en
+			// Feu (recharge commune des transmutations).
 			cooldowns: { at: Math.floor(Date.now() / 1000) - 3600, list: [{ id: 17187, readyAt: Math.floor(Date.now() / 1000) + 46 * 3600 }] }
+		}
+	],
+	// Relevé d'il y a 5 jours, recharge finie : « Disponible (relevé ancien) ».
+	Veyra: [
+		{
+			profession: 'alchemy',
+			skill: 150,
+			recipes: [R(2330, 'Potion de soins mineure'), R(17560, 'Transmutation du Feu en Terre')],
+			cooldowns: { at: Math.floor(Date.now() / 1000) - 5 * 86_400, list: [] }
 		}
 	],
 	Lysandre: [
