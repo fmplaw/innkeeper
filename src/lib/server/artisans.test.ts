@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createUser, horde } from '../../test/helpers';
-import { fixClockWrap, formatWait, GAME_CLOCK_WRAP } from '$lib/game/cooldowns';
+import { fixClockWrap, formatWait, GAME_CLOCK_WRAP, shortCraftName } from '$lib/game/cooldowns';
 import { artisansByProfession, craftCooldowns } from './artisans';
 import { createCharacter } from './characters';
 import { db, schema } from './db';
@@ -77,10 +77,37 @@ describe('artisans', () => {
 		db().update(schema.characters).set({ knownRecipes: [{ profession: 'leatherworking', skill: 250, recipes: [], cooldowns: { at: NOW, list: [{ id: 19566 }] } }] }).where(eq(schema.characters.id, tanner.id)).run();
 
 		const result = craftCooldowns(undefined, NOW * 1000);
-		expect(result.map((c) => c.id)).toEqual([17187, 19566]);
-		expect(result[0].artisans.map((a) => [a.name, a.wait])).toEqual([['Pret', 0], ['Occupe', 7200], ['Ancien', null]]);
+		expect(result.map((c) => c.key)).toEqual(['transmute', '19566']);
+		expect(result[0].name).toBe('Transmutations');
+		// Relevé de plus de 2 jours : prêt, mais signalé comme ancien, après les prêts récents.
+		expect(result[0].artisans.map((a) => [a.name, a.wait, a.stale])).toEqual([['Pret', 0, true], ['Occupe', 7200, false], ['Ancien', null, false]]);
 		expect(result[1].artisans.map((a) => [a.name, a.wait])).toEqual([['Tanneur', 0]]);
 		expect([59, 3600, 50_000, 86_400, 169_000].map(formatWait)).toEqual(['1 min', '1 h', '14 h', '1 j', '1 j 23 h']);
+	});
+
+	it('transmutations : une seule recharge par alchimiste, avec les transmutations connues', () => {
+		const NOW = 1_800_000_000;
+		createUser('t1');
+		const c = sheet('t1', 'Transmuteur', [{ id: 'alchemy', level: 300 }]);
+		const recipes = [
+			{ id: 17187, name: 'Transmutation d’arcanite' },
+			{ id: 1317279, name: 'Transmutation : légionite' },
+			{ id: 17560, name: 'Transmutation du Feu en Terre' }
+		];
+		// L'addon relève la même fin de recharge pour chaque transmutation ; une seule peut manquer.
+		const cooldowns = { at: NOW - 60, list: [{ id: 17187, readyAt: NOW + 3600 }, { id: 1317279, readyAt: NOW + 3600 }] };
+		db().update(schema.characters).set({ knownRecipes: [{ profession: 'alchemy', skill: 300, recipes, cooldowns } as never] }).where(eq(schema.characters.id, c.id)).run();
+		const line = craftCooldowns(undefined, NOW * 1000).find((l) => l.key === 'transmute')!;
+		const t = line.artisans.find((a) => a.name === 'Transmuteur')!;
+		expect(t.wait).toBe(3600);
+		expect(t.known.map((k) => k.short)).toEqual(['Arcanite', 'Légionite', 'Feu en Terre']);
+		expect(line.artisans.filter((a) => a.name === 'Transmuteur')).toHaveLength(1);
+		expect(['Transmutation de l’Air en Feu', 'Transmutation de la Terre en Eau', 'Transmutation du Non-mort en Eau', 'Étoffe lunaire'].map(shortCraftName)).toEqual([
+			'Air en Feu',
+			'Terre en Eau',
+			'Non-mort en Eau',
+			'Étoffe lunaire'
+		]);
 	});
 
 	it('ramène une recharge décalée d’un tour de l’horloge du jeu (49 j 17 h)', () => {
