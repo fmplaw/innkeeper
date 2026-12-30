@@ -6,6 +6,7 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ### Modifié
 
+- **Ajouter des persos à un roster** (page Roster, onglet d'un roster, officiers) : un panneau « Ajouter des persos » remplace la liste déroulante. On filtre les persos hors du roster par rôle (spé secondaire comprise si on veut), classe, niveau (niveau maximum par défaut), main ou reroll, ou par nom de perso ou de joueur, puis on coche ceux qu'on veut et « Ajouter la sélection ». Les persos cochés le restent quand on change de filtre.
 - **Recharges des transmutations** (page Artisans) : elles partagent une seule recharge, et tiennent donc sur une ligne « Transmutations », avec un délai par alchimiste et les transmutations qu'il connaît en étiquettes (un clic ouvre la commande). Plus de délai répété pour chaque recette.
 - **Relevé ancien** : un artisan prêt d'après un relevé de plus de 2 jours est marqué « Disponible (relevé ancien) », en gris, car il a pu fabriquer depuis.
 

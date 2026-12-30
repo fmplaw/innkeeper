@@ -5,6 +5,7 @@
 	import ClassEmblem from '$lib/components/ClassEmblem.svelte';
 	import GameBadge from '$lib/components/GameBadge.svelte';
 	import Glyph from '$lib/components/Glyph.svelte';
+	import RosterAddPanel from '$lib/components/RosterAddPanel.svelte';
 	import { ROLES, ROLE_ICONS, ROLE_LABELS } from '$lib/roles';
 	import { FACTIONS, FACTION_LABELS } from '$lib/game/forever';
 	import { enhance } from '$app/forms';
@@ -95,20 +96,10 @@
 			<h2>{data.roster.name}</h2>
 			{#if data.roster.description}<p class="muted">{data.roster.description}</p>{/if}
 		</div>
-		{#if data.officer}
-			<form method="POST" action="?/add" use:enhance class="row add">
-				<input type="hidden" name="rosterId" value={data.roster.id} />
-				<select name="characterId" required aria-label="Perso à ajouter">
-					<option value="">Ajouter un perso…</option>
-					{#each data.candidates as c (c.id)}
-						<option value={c.id}>{c.player} — {c.name} ({className(cfg, c.class)}{c.isMain ? ', main' : ''})</option>
-					{/each}
-				</select>
-				<button>Ajouter</button>
-			</form>
-			<a class="many" href="/roster?vers={data.roster.id}&niv={data.config.maxLevel}&type=tous">Ajouter plusieurs persos depuis toute la guilde</a>
-		{/if}
 	</section>
+	{#if data.officer}
+		<RosterAddPanel cfg={data.config} rosterId={data.roster.id} candidates={data.candidates} open={data.rows.length === 0 && !active} />
+	{/if}
 {/if}
 
 <section class="picker" aria-label="Filtrer par rôle">
@@ -202,7 +193,8 @@
 		</form>
 	{/if}
 </div>
-{#if form?.bulk}
+<!-- Un ajout depuis le panneau du roster a déjà son message dans le panneau. -->
+{#if form?.bulk && !(form.bulk.kind === 'add' && data.roster?.id === form.bulk.rosterId && data.officer)}
 	<p class="notice ok" role="status">
 		{#if form.bulk.kind === 'add'}
 			{form.bulk.count ? `${plural(form.bulk.count)} ajouté${form.bulk.count > 1 ? 's' : ''}` : 'Aucun perso ajouté'} au roster
@@ -216,7 +208,7 @@
 
 {#if total === 0}
 	<p class="empty">
-		{data.roster && data.officer && !active ? 'Ce roster est vide : ajoute des persos avec le menu ci-dessus.' : 'Aucun perso ne correspond à ces filtres.'}
+		{data.roster && data.officer && !active ? 'Ce roster est vide : ajoute des persos avec le panneau ci-dessus.' : 'Aucun perso ne correspond à ces filtres.'}
 	</p>
 {:else}
 	<div class="card table-wrap">
@@ -344,15 +336,6 @@
 	}
 	.roster-head p {
 		margin: 0.25rem 0 0;
-	}
-	.add select {
-		width: auto;
-		max-width: 22rem;
-	}
-	.many {
-		flex-basis: 100%;
-		text-align: right;
-		font-size: 0.9375rem;
 	}
 	.list-head {
 		display: flex;
