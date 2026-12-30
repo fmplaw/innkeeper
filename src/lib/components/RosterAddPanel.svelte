@@ -16,7 +16,7 @@
 	// Ouvert au départ si le roster est vide ; il reste ensuite comme l'officier l'a laissé.
 	let isOpen = $state(untrack(() => open));
 	let done = $state('');
-	let filters = $state<CandidateFilters>({ role: '', secondary: false, classId: '', minLevel: 0, type: 'tous', query: '' });
+	let filters = $state<CandidateFilters>({ role: '', secondary: false, classId: '', minLevel: 0, type: 'tous', free: false, query: '' });
 	// Niveau maximum par défaut : un roster de raid se compose de persos au niveau maximum.
 	let levelTouched = $state(false);
 	const minLevel = $derived(levelTouched ? filters.minLevel : cfg.maxLevel);
@@ -31,6 +31,8 @@
 	const picked = $derived(selected.filter((id) => candidates.some((c) => c.id === id)));
 	const hidden = $derived(picked.filter((id) => !shown.some((c) => c.id === id)).length);
 	const allShown = $derived(shown.length > 0 && shown.every((c) => picked.includes(c.id)));
+	// Persos déjà dans un autre roster : la case « Sans autre roster » ne sert que s'il y en a.
+	const taken = $derived(candidates.some((c) => c.rosters?.length));
 	const levelSteps = $derived([0, 5, 10, 20, 30, 40, 50].map((d) => cfg.maxLevel - d).filter((l) => l > 1));
 	const plural = (n: number) => `${n} perso${n > 1 ? 's' : ''}`;
 
@@ -67,6 +69,7 @@
 			{/each}
 		</div>
 		<label class="check"><input id="add-secondary" type="checkbox" bind:checked={filters.secondary} /> Spé secondaire comprise</label>
+		{#if taken}<label class="check"><input id="add-free" type="checkbox" bind:checked={filters.free} /> Sans autre roster</label>{/if}
 		<select id="add-class" bind:value={filters.classId} aria-label="Classe">
 			<option value="">Toutes les classes</option>
 			{#each cfg.classes as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
@@ -128,6 +131,7 @@
 									<ClassEmblem {cfg} classId={c.class} role={c.role} size={26} />
 									<label for="add-{c.id}" style:color={classColor(cfg, c.class)}>{c.name}</label>
 									{#if !c.isMain}<span class="tag">reroll</span>{/if}
+									{#each c.rosters ?? [] as r (r.id)}<span class="tag taken" title="Déjà dans le roster {r.name}">{r.name}</span>{/each}
 								</span>
 								<span class="narrow muted small">{c.player}{c.role2 ? ` · spé 2 : ${specRole(cfg, c.class, c.spec2, c.role2)}` : ''}</span>
 							</td>
@@ -292,6 +296,14 @@
 			margin-left: 0;
 			flex-basis: 100%;
 		}
+	}
+	.tag.taken {
+		color: var(--accent-ink);
+		border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+		white-space: nowrap;
+	}
+	.perso {
+		flex-wrap: wrap;
 	}
 	.empty {
 		padding: 0 1.25rem 1rem;

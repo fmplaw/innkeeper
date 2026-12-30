@@ -149,8 +149,20 @@ export const load: PageServerLoad = ({ locals, url }) => {
 					.all()
 					.filter((c) => !memberIds.includes(c.id))
 			: [];
+	// Autres rosters de chaque candidat : on voit qui est déjà pris en composant un second roster.
+	const elsewhere = new Map<number, { id: number; name: string }[]>();
+	if (candidates.length) {
+		const rows = db()
+			.select({ characterId: schema.rosterMembers.characterId, id: schema.rosters.id, name: schema.rosters.name })
+			.from(schema.rosterMembers)
+			.innerJoin(schema.rosters, eq(schema.rosters.id, schema.rosterMembers.rosterId))
+			.orderBy(asc(schema.rosters.name))
+			.all();
+		for (const r of rows) elsewhere.set(r.characterId, [...(elsewhere.get(r.characterId) ?? []), { id: r.id, name: r.name }]);
+	}
+	const withRosters = candidates.map((c) => ({ ...c, rosters: elsewhere.get(c.id) ?? [] }));
 
-	return { filters, rosters, roster, officer, rows, byClass, byRole, byRole2, candidates };
+	return { filters, rosters, roster, officer, rows, byClass, byRole, byRole2, candidates: withRosters };
 };
 
 async function rosterAction(locals: App.Locals, request: Request) {
