@@ -277,3 +277,57 @@ describe('synchronisation Battle.net', () => {
 		expect(character(gone.id).level).toBe(5);
 	});
 });
+
+describe('équipement porté (indice d’équipement)', () => {
+	beforeEach(() => resetBattlenetToken());
+
+	it('relève l’équipement des persos proches du niveau maximum, puis seulement après une nouvelle déconnexion', async () => {
+		configure();
+		createUser('gear-grom');
+		const grom = sheet('gear-grom', 'Grom', 'Hurle');
+		db().update(schema.characters).set({ level: 60 }).where(eq(schema.characters.id, grom.id)).run();
+		const calls: string[] = [];
+		let last = NOW - 3_600_000;
+		const fetchFn = (async (input: string | URL) => {
+			const url = new URL(String(input));
+			calls.push(url.pathname);
+			if (url.hostname === 'oauth.battle.net') return json({ access_token: 'jeton', expires_in: 86399 });
+			if (url.hostname === 'nether.wowhead.com') return json({ tooltip: `Niveau d'objet <!--ilvl-->${url.pathname.endsWith('/1') ? 66 : 60}` });
+			const path = url.pathname;
+			if (path === '/data/wow/guild/le-pacte-des-anciens/roster')
+				return json({ members: [{ character: { name: 'Grom', surname: 'Hurle', slug: 'grom-hurle', level: 60, playable_class: { id: 7 } }, rank: 1 }] });
+			if (path === '/profile/wow/character/grom-hurle')
+				return json({ name: 'Grom', surname: 'Hurle', level: 60, character_class: { id: 7 }, race: { id: 6 }, last_login_timestamp: last, guild: { name: 'Le Pacte des Anciens' } });
+			if (path === '/profile/wow/character/grom-hurle/equipment')
+				return json({
+					equipped_items: [
+						{ item: { id: 1 }, slot: { type: 'HEAD' }, inventory_type: { type: 'HEAD' }, quality: { type: 'EPIC' }, name: 'Casque' },
+						{ item: { id: 2 }, slot: { type: 'MAIN_HAND' }, inventory_type: { type: 'TWOHWEAPON' }, quality: { type: 'RARE' }, name: 'Masse' }
+					]
+				});
+			return json({ code: 404 }, 404);
+		}) as unknown as typeof fetch;
+
+		const result = await syncBattlenet(null, fetchFn);
+		expect(result.message).toContain('Équipement relevé : 1 perso.');
+		const g = character(grom.id);
+		// Casque 66, masse à deux mains 60 × 2, 14 emplacements vides.
+		expect(g.gear).toMatchObject({ average: Math.round(((66 + 120) / 17) * 10) / 10, empty: 14, epics: 1 });
+		expect(g.gear!.items.map((i) => [i.name, i.level])).toEqual([['Casque', 66], ['Masse', 60]]);
+		expect(g.gearAt?.getTime()).toBe(g.lastOnlineAt?.getTime());
+
+		// Pas de nouvelle déconnexion : l'Armurerie n'a pas changé, pas de nouvel appel.
+		calls.length = 0;
+		resetArmoryCache();
+		await syncBattlenet(null, fetchFn);
+		expect(calls.filter((c) => c.endsWith('/equipment'))).toHaveLength(0);
+		expect(calls.filter((c) => c.startsWith('/tooltip'))).toHaveLength(0);
+
+		// Nouvelle déconnexion : nouveau relevé, les niveaux d'objet viennent du cache.
+		last = NOW - 60_000;
+		calls.length = 0;
+		await syncBattlenet(null, fetchFn);
+		expect(calls.filter((c) => c.endsWith('/equipment'))).toHaveLength(1);
+		expect(calls.filter((c) => c.startsWith('/tooltip'))).toHaveLength(0);
+	});
+});

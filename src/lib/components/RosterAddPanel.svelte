@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import ClassEmblem from '$lib/components/ClassEmblem.svelte';
 	import Glyph from '$lib/components/Glyph.svelte';
+	import GearBadge from '$lib/components/GearBadge.svelte';
 	import { className, classColor, specRole } from '$lib/labels';
 	import { ROLES, ROLE_ICONS, ROLE_LABELS, type Role } from '$lib/roles';
 	import { filterCandidates, type CandidateFilters, type RosterCandidate } from '$lib/roster-candidates';
@@ -19,7 +20,12 @@
 	// Niveau maximum par défaut : un roster de raid se compose de persos au niveau maximum.
 	let levelTouched = $state(false);
 	const minLevel = $derived(levelTouched ? filters.minLevel : cfg.maxLevel);
-	const shown = $derived(filterCandidates(candidates, { ...filters, minLevel }));
+	// Tri facultatif par équipement (le mieux équipé d'abord) ; sinon l'ordre du serveur (classe, main, nom).
+	let byGear = $state(false);
+	const shown = $derived.by(() => {
+		const list = filterCandidates(candidates, { ...filters, minLevel });
+		return byGear ? [...list].sort((a, b) => (b.gear?.average ?? -1) - (a.gear?.average ?? -1)) : list;
+	});
 	let selected = $state<number[]>([]);
 	// La sélection garde les persos cochés quand on change de filtre ; ceux qui ont été ajoutés disparaissent.
 	const picked = $derived(selected.filter((id) => candidates.some((c) => c.id === id)));
@@ -99,6 +105,9 @@
 						<th>Spé</th>
 						<th class="wide">Spé secondaire</th>
 						<th class="num">Niv.</th>
+						<th class="num" aria-sort={byGear ? 'descending' : undefined}>
+							<button type="button" class="sort" onclick={() => (byGear = !byGear)} title="Trier par niveau d’objet moyen">Équip.<span aria-hidden="true">{byGear ? '▼' : '↕'}</span></button>
+						</th>
 						<th class="wide">Joueur</th>
 					</tr>
 				</thead>
@@ -125,6 +134,7 @@
 							<td>{specRole(cfg, c.class, c.spec, c.role) || className(cfg, c.class)}</td>
 							<td class="muted wide">{c.role2 ? specRole(cfg, c.class, c.spec2, c.role2) : '—'}</td>
 							<td class="num">{c.level}</td>
+							<td class="num"><GearBadge gear={c.gear ?? null} /></td>
 							<td class="wide">{c.player}</td>
 						</tr>
 					{/each}
@@ -227,6 +237,16 @@
 	}
 	tbody tr.on {
 		background: color-mix(in oklab, var(--accent) 12%, transparent);
+	}
+	.sort {
+		padding: 0;
+		min-height: 0;
+		border: 0;
+		background: none;
+		box-shadow: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
 	}
 	.tick {
 		width: 2.5rem;

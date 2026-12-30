@@ -1,3 +1,4 @@
+import type { Gear } from '../../gear';
 import { sql } from 'drizzle-orm';
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { ROLES, type Role } from '../../roles';
@@ -137,6 +138,9 @@ export const characters = sqliteTable(
 		armoryCheckedAt: integer('armory_checked_at', { mode: 'timestamp' }),
 		// Le joueur déclare un perso pas encore créé en jeu : introuvable, c'est normal.
 		declaredNew: integer('declared_new', { mode: 'boolean' }).notNull().default(false),
+		// Équipement porté d'après l'Armurerie (dernière déconnexion) et son niveau d'objet moyen.
+		gear: text('gear', { mode: 'json' }).$type<Gear>(),
+		gearAt: integer('gear_at', { mode: 'timestamp' }),
 		createdAt: timestamp('created_at'),
 		updatedAt: timestamp('updated_at')
 	},
@@ -146,6 +150,14 @@ export const characters = sqliteTable(
 		uniqueIndex('characters_one_main_per_user').on(t.userId).where(sql`is_main = 1`)
 	]
 );
+
+// Niveau d'objet de chaque objet porté (l'API Battle.net ne le donne pas pour Forever) : demandé
+// une fois à Wowhead. level null = pas trouvé, redemandé après quelques jours.
+export const itemLevels = sqliteTable('item_levels', {
+	id: integer('id').primaryKey(),
+	level: integer('level'),
+	checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull()
+});
 
 // Noms français des recettes, par numéro de sort : les exports d'un jeu en anglais sont
 // traduits avec ceux-ci. Viennent d'un export en français, sinon de Wowhead.

@@ -12,6 +12,7 @@ Toutes les évolutions notables d'Innkeeper sont notées ici. Le format suit [Ke
 
 ### Ajouté
 
+- **Indice d'équipement** (avec Battle.net) : niveau d'objet moyen de ce que chaque perso proche du niveau maximum portait à sa dernière déconnexion, avec le nombre de pièces épiques. Colonne « Équip. » triable dans le roster et dans le panneau « Ajouter des persos », détail pièce par pièce sur la page du joueur. L'équipement vient de l'Armurerie, les niveaux d'objet de Wowhead (seuls les numéros des objets lui sont envoyés).
 - **Archiver un compte** (Admin → Joueurs, « Détail ») : pour un compte jamais vu dans la guilde ou inconnu des officiers. Il n'a plus accès au site et disparaît de toutes les pages, sans rôle d'ancien membre ni annonce de départ ; le bot lui retire ses rôles de membre et le rôle d'arrivée sur Discord (case décochable). Admin → Anciens membres a une partie « Comptes archivés » avec « Désarchiver ». Un compte archivé dont un perso apparaît dans la guilde en jeu est désarchivé tout seul, et les officiers sont prévenus.
 
 ## [0.21.0] - 2026-12-21
