@@ -126,11 +126,23 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const candidates =
 		roster && officer
 			? db()
-					.select({ id: characters.id, name: characters.name, class: characters.class, isMain: characters.isMain, player: users.displayName })
+					.select({
+						id: characters.id,
+						name: characters.name,
+						surname: characters.surname,
+						class: characters.class,
+						spec: characters.spec,
+						role: characters.role,
+						spec2: characters.spec2,
+						role2: characters.role2,
+						level: characters.level,
+						isMain: characters.isMain,
+						player: users.displayName
+					})
 					.from(characters)
 					.innerJoin(users, eq(users.discordId, characters.userId))
 					.where(isNull(users.leftAt))
-					.orderBy(asc(users.displayName), desc(characters.isMain), asc(characters.name))
+					.orderBy(asc(characters.class), desc(characters.isMain), asc(characters.name))
 					.all()
 					.filter((c) => !memberIds.includes(c.id))
 			: [];
