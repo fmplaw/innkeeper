@@ -16,6 +16,8 @@ export interface RosterCandidate {
 	gear?: Gear | null;
 	isMain: boolean;
 	player: string;
+	/** Autres rosters où le perso figure déjà. */
+	rosters?: { id: number; name: string }[];
 }
 
 export interface CandidateFilters {
@@ -28,6 +30,8 @@ export interface CandidateFilters {
 	/** Niveau minimum (0 ou 1 = tous). */
 	minLevel: number;
 	type: 'tous' | 'main' | 'reroll';
+	/** Seulement les persos qui ne sont dans aucun autre roster. */
+	free?: boolean;
 	/** Recherche dans le perso, son nom de famille et le joueur, sans tenir compte des accents. */
 	query: string;
 }
@@ -47,6 +51,7 @@ export function filterCandidates<T extends RosterCandidate>(list: T[], f: Candid
 			(!f.classId || c.class === f.classId) &&
 			c.level >= f.minLevel &&
 			(f.type === 'tous' || (f.type === 'main') === c.isMain) &&
+			(!f.free || !c.rosters?.length) &&
 			(!q || fold(`${c.name} ${c.surname ?? ''} ${c.player}`).includes(q))
 	);
 }
