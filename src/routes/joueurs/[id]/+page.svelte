@@ -3,6 +3,7 @@
 	import { armoryHref } from '$lib/armory';
 	import CharacterTitle from '$lib/components/CharacterTitle.svelte';
 	import GameBadge from '$lib/components/GameBadge.svelte';
+	import GearList from '$lib/components/GearList.svelte';
 	import InterestBadges from '$lib/components/InterestBadges.svelte';
 	import { professionNames, specRole } from '$lib/labels';
 
@@ -48,6 +49,7 @@
 				{#if c.spec2 || c.role2}<p class="muted">Spé secondaire : {specRole(cfg, c.class, c.spec2, c.role2)}</p>{/if}
 				{#if c.pve || c.pvp}<p><InterestBadges pve={c.pve} pvp={c.pvp} /></p>{/if}
 				{#if c.professions.length}<p class="muted">{professionNames(cfg, c.professions)}</p>{/if}
+				{#if c.gear}<GearList gear={c.gear} at={c.gearAt} />{/if}
 				{#if c.recipes}<p class="muted small">Recettes : {c.recipes}</p>{/if}
 				<KnownRecipes {cfg} known={c.knownRecipes} characterId={c.id} orderFrom={data.canOrder ? { id: p.id, name: c.name } : null} />
 				{#if c.lastOnlineAt}<p class="muted small">Vu en jeu le {dateFormat.format(c.lastOnlineAt)}</p>{/if}

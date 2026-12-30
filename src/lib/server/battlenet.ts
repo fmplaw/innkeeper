@@ -1,12 +1,13 @@
-import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { characterSlug } from '$lib/armory';
-import { PROFESSIONS } from '$lib/game/forever';
+import { MAX_LEVEL, PROFESSIONS } from '$lib/game/forever';
 import { audit } from './audit';
 import { detectDepartures } from './departures';
 import { db, schema } from './db';
 import type { ArmoryStatus, ProfessionEntry } from './db/schema';
 import { applyImport, nameKey, planImport, type GameExport } from './game-import';
+import { gearScore, itemLevels, parseEquipment } from './gear';
 import { getBattlenet, getGameRanks, setBattlenetStatus, type BattlenetSettings } from './settings';
 
 // Synchronisation par l'API officielle de Blizzard (Battle.net) : registre de la guilde avec les
@@ -176,9 +177,11 @@ async function run(by: App.Locals | null, fetchFn: Fetch) {
 		const changed = applyImport(plan, { by: 'Battle.net', via: 'battlenet' });
 		await markVerified(data.roster ?? [], plan.updates, fetchFn);
 		const outside = await refreshOutsideGuild(new Set(plan.updates.map((u) => u.characterId)), fetchFn);
+		const gear = await refreshGear(fetchFn);
 		const departures = await detectDepartures(new Set(plan.updates.map((u) => u.characterId)), plan.rosterSize, (name, surname) => lookupCharacter(name, surname, fetchFn));
 		const message = [
 			`${plan.rosterSize} membres en jeu, ${plan.updates.length} persos reconnus, ${changed} fiche${changed > 1 ? 's' : ''} mise${changed > 1 ? 's' : ''} à jour.`,
+			gear ? `Équipement relevé : ${gear} perso${gear > 1 ? 's' : ''}.` : '',
 			outside ? `Hors de la guilde : ${outside} fiche${outside > 1 ? 's' : ''} mise${outside > 1 ? 's' : ''} à jour.` : '',
 			departures.left.length ? `Départ de la guilde : ${departures.left.join(', ')}.` : '',
 			departures.returned.length ? `De retour : ${departures.returned.join(', ')}.` : ''
@@ -378,6 +381,43 @@ async function refreshOutsideGuild(seen: Set<number>, fetchFn: Fetch, now = new 
 					changed++;
 				}
 				db().update(schema.characters).set(values).where(eq(schema.characters.id, c.id)).run();
+			})
+		);
+	}
+	return changed;
+}
+
+// Indice d'équipement : seulement les persos proches du niveau maximum (raids), et seulement si le
+// perso s'est déconnecté depuis le dernier relevé (l'Armurerie ne change qu'à la déconnexion).
+export const GEAR_MIN_LEVEL = MAX_LEVEL - 10;
+const GEAR_PER_PASS = 80;
+
+/** Relève l'équipement porté des persos trouvés dans l'Armurerie ; renvoie le nombre de fiches mises à jour. */
+async function refreshGear(fetchFn: Fetch) {
+	const s = getBattlenet();
+	const c = schema.characters;
+	const sheets = db()
+		.select({ id: c.id, name: c.name, surname: c.surname, lastOnlineAt: c.lastOnlineAt })
+		.from(c)
+		.innerJoin(schema.users, eq(schema.users.discordId, c.userId))
+		.where(and(eq(c.armoryStatus, 'found'), isNull(schema.users.leftAt), gte(c.level, GEAR_MIN_LEVEL), or(isNull(c.gearAt), sql`${c.lastOnlineAt} > ${c.gearAt}`)))
+		.orderBy(sql`${c.gearAt} is not null`, asc(c.gearAt))
+		.limit(GEAR_PER_PASS)
+		.all();
+	let changed = 0;
+	for (let i = 0; i < sheets.length; i += PARALLEL) {
+		await Promise.all(
+			sheets.slice(i, i + PARALLEL).map(async (sheet) => {
+				const raw = await get(s, `/profile/wow/character/${encodeURIComponent(characterSlug(sheet.name, sheet.surname))}/equipment`, fetchFn).catch(() => null);
+				const items = raw ? parseEquipment(raw) : null;
+				if (!items) return;
+				const gear = gearScore(items, await itemLevels(items.map((x) => x.id), fetchFn));
+				db()
+					.update(c)
+					.set({ gear, gearAt: sheet.lastOnlineAt ?? new Date() })
+					.where(eq(c.id, sheet.id))
+					.run();
+				changed++;
 			})
 		);
 	}

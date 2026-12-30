@@ -92,6 +92,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		gameSyncedAt: characters.gameSyncedAt,
 		armoryStatus: characters.armoryStatus,
 		declaredNew: characters.declaredNew,
+		gear: characters.gear,
+		gearAt: characters.gearAt,
 		createdAt: characters.createdAt
 	};
 	let rows = db()
@@ -136,6 +138,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 						spec2: characters.spec2,
 						role2: characters.role2,
 						level: characters.level,
+						gear: characters.gear,
 						isMain: characters.isMain,
 						player: users.displayName
 					})

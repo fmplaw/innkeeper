@@ -6,6 +6,7 @@
 	import GameBadge from '$lib/components/GameBadge.svelte';
 	import Glyph from '$lib/components/Glyph.svelte';
 	import RosterAddPanel from '$lib/components/RosterAddPanel.svelte';
+	import GearBadge from '$lib/components/GearBadge.svelte';
 	import { ROLES, ROLE_ICONS, ROLE_LABELS } from '$lib/roles';
 	import { FACTIONS, FACTION_LABELS } from '$lib/game/forever';
 	import { enhance } from '$app/forms';
@@ -26,6 +27,7 @@
 		{ key: 'joueur', label: 'Joueur', value: (c) => c.player },
 		{ key: 'spe', label: 'Spé', value: (c) => specRole(cfg, c.class, c.spec, c.role) },
 		{ key: 'niveau', label: 'Niv.', value: (c) => c.level, first: 'desc' },
+		{ key: 'equipement', label: 'Équip.', value: (c) => c.gear?.average ?? null, first: 'desc' },
 		{ key: 'race', label: 'Race', value: (c) => raceName(cfg, c.race) },
 		{ key: 'interets', label: 'Intérêts', value: (c) => interestScore(c.pve) + interestScore(c.pvp) || null, first: 'desc' },
 		{ key: 'metiers', label: 'Métiers', value: (c) => professionNames(cfg, c.professions) }
@@ -247,6 +249,7 @@
 							{#if c.spec2 || c.role2}<span class="muted small second">aussi {specRole(cfg, c.class, c.spec2, c.role2)}</span>{/if}
 						</td>
 						<td class="num">{c.level}</td>
+						<td class="num"><GearBadge gear={c.gear} at={c.gearAt} /></td>
 						<td>{raceName(cfg, c.race)}</td>
 						<td><InterestBadges pve={c.pve} pvp={c.pvp} compact /></td>
 						<td class="muted small profs" title={c.recipes ?? undefined}>
@@ -289,7 +292,7 @@
 							<span class="name"><strong class="class-ink" style:--c={classColor(cfg, c.class)}>{c.name}</strong>{#if c.surname}{' '}<span class="muted">{c.surname}</span>{/if}<ArmoryLink href={armoryHref(cfg, c)} name={c.name} /></span>
 							<span class="muted small">{className(cfg, c.class)} · {specRole(cfg, c.class, c.spec, c.role)}</span>
 						</div>
-						<span class="muted small num">niv. {c.level}</span>
+						<span class="muted small num c-lvl">niv. {c.level}{#if c.gear}<GearBadge gear={c.gear} at={c.gearAt} label />{/if}</span>
 					</div>
 					<div class="tags">
 						{#if c.isMain}<span class="badge main">Main</span>{:else}<span class="muted small">reroll de {c.mainName ?? '?'}</span>{/if}
@@ -314,6 +317,12 @@
 {/if}
 
 <style>
+	.c-lvl {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.125rem;
+	}
 	.tabs {
 		margin-top: 1.25rem;
 	}

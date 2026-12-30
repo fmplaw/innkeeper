@@ -1,3 +1,4 @@
+import type { Gear, GearItem } from '$lib/gear';
 import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db';
@@ -42,6 +43,15 @@ const QUESTIONS = [
 	'Qu’est-ce qui te motive à rejoindre la guilde ?',
 	'Comment as-tu connu la guilde ?'
 ];
+
+// Indice d'équipement de démonstration : quelques vrais objets du jeu, niveau moyen varié.
+const DEMO_ITEMS: GearItem[] = [
+	{ slot: 'HEAD', id: 18526, name: 'Couronne du roi des ogres', quality: 'RARE', level: 63 },
+	{ slot: 'WAIST', id: 14614, name: 'Ceinture en mailles sanglantes', quality: 'RARE', level: 55 },
+	{ slot: 'LEGS', id: 14612, name: 'Jambières en mailles sanglantes', quality: 'RARE', level: 55 },
+	{ slot: 'WRIST', id: 227009, name: 'Brassards des Cinq tonnerres', quality: 'RARE', level: 65 }
+];
+const demoGear = (n: number): Gear => ({ average: 52 + ((n * 37) % 130) / 10, slots: 17, empty: n % 5 === 0 ? 1 : 0, epics: n % 4, items: DEMO_ITEMS });
 
 type Char = [name: string, surname: string, race: string, cls: string, spec: string, role: 'tank' | 'healer' | 'melee' | 'ranged', level: number, professions: [string, number][]];
 const { officer: R_OFF, member: R_MEM, newcomer: R_NEW } = DEMO_ROLES;
@@ -309,7 +319,8 @@ export function seedDemo(now = Date.now()): DemoEvent[] {
 					pvp: i % 3 === 0 ? 'casual' : null,
 					knownRecipes: DEMO_RECIPES[name] ?? null,
 					lastOnlineAt: LAST_SEEN[pseudo] === null ? null : new Date(now - (LAST_SEEN[pseudo] ?? i % 4) * DAY - 3_600_000),
-					gameSyncedAt: new Date(now - 2 * 3_600_000)
+					gameSyncedAt: new Date(now - 2 * 3_600_000),
+					...(level >= 55 && { gear: demoGear(i * 3 + k), gearAt: new Date(now - (i % 4) * DAY - 3_600_000) })
 				})
 				.run();
 		});

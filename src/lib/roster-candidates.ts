@@ -1,3 +1,4 @@
+import type { Gear } from '$lib/gear';
 import type { Role } from '$lib/roles';
 
 /** Perso proposé dans le panneau « Ajouter des persos » d'un roster. */
@@ -11,6 +12,8 @@ export interface RosterCandidate {
 	spec2: string | null;
 	role2: Role | null;
 	level: number;
+	/** Indice d'équipement (Armurerie) ; null si pas encore relevé. */
+	gear?: Gear | null;
 	isMain: boolean;
 	player: string;
 }
