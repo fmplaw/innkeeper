@@ -184,7 +184,7 @@ describe('départs de la guilde', () => {
 		expect(user('100000000000000020')).toMatchObject({ archived: false, leftAt: null });
 	});
 
-	it('archive sans toucher aux rôles, et désarchive tout seul quand un perso apparaît dans la guilde', async () => {
+	it('archive sans toucher aux rôles, et désarchive tout seul quand un perso de la guilde se reconnecte en jeu', async () => {
 		setDiscord({ clientId: '111111111111111111', clientSecret: 'secret-secret-123', guildId: '222222222222222222', botToken: 'b' });
 		setRecruitment(recruitmentSchema.parse({ notifyChannelId: '333333333333333333' }));
 		createUser('100000000000000021', [MEMBER_ROLE]);
@@ -197,6 +197,12 @@ describe('départs de la guilde', () => {
 		await archive('100000000000000021', asMember('100000000000000002', 'officer'), { by: 'Aldren', removeRoles: false });
 		expect(calls).toEqual([]);
 		expect(user('100000000000000021').leftDiscord).toBe('Rôles Discord laissés tels quels.');
+		// Encore dans le registre, mais pas connecté depuis l'archivage : il reste archivé.
+		const setOnline = (at: Date) => db().update(schema.characters).set({ lastOnlineAt: at }).where(eq(schema.characters.id, c.id)).run();
+		setOnline(new Date(Date.now() - 90 * 86_400_000));
+		expect((await detectDepartures(new Set([c.id]), 1, elsewhere)).returned).not.toContain('Joueur 100000000000000021');
+		expect(user('100000000000000021')).toMatchObject({ archived: true });
+		setOnline(new Date(Date.now() + 1000));
 		const r = await detectDepartures(new Set([c.id]), 1, elsewhere);
 		expect(r.returned).toContain('Joueur 100000000000000021');
 		expect(user('100000000000000021')).toMatchObject({ archived: false, leftAt: null });

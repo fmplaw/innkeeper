@@ -59,7 +59,15 @@ export async function detectDepartures(seen: Set<number>, rosterSize: number, lo
 
 	const all = db().select().from(users).all();
 	const chars = db()
-		.select({ id: characters.id, userId: characters.userId, name: characters.name, surname: characters.surname, gameSyncedAt: characters.gameSyncedAt, isMain: characters.isMain })
+		.select({
+			id: characters.id,
+			userId: characters.userId,
+			name: characters.name,
+			surname: characters.surname,
+			gameSyncedAt: characters.gameSyncedAt,
+			lastOnlineAt: characters.lastOnlineAt,
+			isMain: characters.isMain
+		})
 		.from(characters)
 		.all();
 
@@ -70,13 +78,17 @@ export async function detectDepartures(seen: Set<number>, rosterSize: number, lo
 		if (inGuild) {
 			// Retour en jeu d'un départ détecté par Battle.net : réintégré (un départ noté par un
 			// officier reste son choix). Les rôles Discord, eux, sont rendus par les officiers.
-			// Un compte archivé dont un perso apparaît dans la guilde est aussi désarchivé.
-			if (u.leftAt && (u.leftBy === 'Battle.net' || u.archived)) {
+			// Un compte archivé n'est désarchivé que si l'un de ses persos de la guilde s'est connecté en
+			// jeu après l'archivage : un perso resté dans le registre sans jouer ne le fait pas revenir.
+			const back = u.archived && u.leftAt ? own.some((c) => seen.has(c.id) && c.lastOnlineAt && c.lastOnlineAt > u.leftAt!) : false;
+			if (u.leftAt && (u.leftBy === 'Battle.net' || back)) {
 				reinstate(u.discordId, null);
 				report.returned.push(u.displayName);
 				await announce(
 					u.archived ? `Compte désarchivé : ${u.displayName}` : `De retour dans la guilde : ${u.displayName}`,
-					`${u.archived ? 'Ce compte était archivé, mais un' : 'Un'} de ses persos est ${u.archived ? 'maintenant' : 'revenu'} dans le registre de la guilde en jeu. Sa fiche est de nouveau visible ; pense à lui rendre ses rôles sur Discord.`
+					u.archived
+						? 'Ce compte était archivé, mais un de ses persos de la guilde s’est reconnecté en jeu depuis. Sa fiche est de nouveau visible ; pense à lui rendre ses rôles sur Discord.'
+						: 'Un de ses persos est revenu dans le registre de la guilde en jeu. Sa fiche est de nouveau visible ; pense à lui rendre ses rôles sur Discord.'
 				);
 			} else if (u.absentSince) {
 				db().update(users).set({ absentSince: null }).where(eq(users.discordId, u.discordId)).run();

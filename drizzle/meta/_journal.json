@@ -253,6 +253,13 @@
       "when": 1798643548774,
       "tag": "0035_gear",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798712807559,
+      "tag": "0036_pause_kind",
+      "breakpoints": true
     }
   ]
 }
