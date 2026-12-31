@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { activityOf, currentPause } from '$lib/activity';
+import { activityOf, currentPause, seenSincePause } from '$lib/activity';
 import { asMember, createUser, formData, horde } from '../../test/helpers';
 import { actions as own } from '../../routes/persos/+page.server';
 import { db, schema } from './db';
@@ -36,8 +36,8 @@ describe('statut « En pause »', () => {
 
 	it('le jour de retour choisi est compris, dans le fuseau de la guilde', () => {
 		const now = Date.UTC(2026, 11, 21, 12);
-		expect(parsePause(formData({ until: '2026-12-21', note: ' Fêtes ' }), now)).toEqual({ until: new Date(Date.UTC(2026, 11, 21, 22, 59)), note: 'Fêtes' });
-		expect(parsePause(formData({}), now)).toEqual({ until: null, note: null });
+		expect(parsePause(formData({ until: '2026-12-21', note: ' Fêtes ' }), now)).toEqual({ kind: 'pause', until: new Date(Date.UTC(2026, 11, 21, 22, 59)), note: 'Fêtes' });
+		expect(parsePause(formData({}), now)).toEqual({ kind: 'pause', until: null, note: null });
 		expect(parsePause(formData({ until: '2026-12-20' }), now)).toHaveProperty('error');
 		expect(parsePause(formData({ until: '2026-13-45' }), now)).toHaveProperty('error');
 	});
@@ -71,5 +71,44 @@ describe('statut « En pause »', () => {
 		setPause('neuf', { until: null, note: null });
 		expect(user('neuf').pausedAt!.getTime()).toBeGreaterThan(daysAgo(1).getTime());
 		endPause('neuf');
+	});
+});
+
+describe('statuts « Absent » et « Mort au combat »', () => {
+	const t = { activeDays: 7, quietDays: 21 };
+
+	it('priment sur l’activité, sans date de retour, et signalent un joueur revu en jeu', () => {
+		const now = Date.now();
+		const absent = currentPause({ pausedAt: daysAgo(10), pausedUntil: null, pauseNote: null, pauseKind: 'absent' }, now);
+		expect(absent?.kind).toBe('absent');
+		expect(activityOf(daysAgo(1), t, now, absent)).toBe('absent');
+		const gone = currentPause({ pausedAt: daysAgo(10), pausedUntil: null, pauseNote: null, pauseKind: 'gone' }, now + 400 * DAY);
+		expect(activityOf(daysAgo(1), t, now, gone)).toBe('gone');
+		expect(seenSincePause(gone, daysAgo(1))).toBe(true);
+		expect(seenSincePause(gone, daysAgo(30))).toBe(false);
+		// Une pause annoncée n'est jamais signalée : le joueur peut jouer un peu pendant ses vacances.
+		expect(seenSincePause(currentPause({ pausedAt: daysAgo(10), pausedUntil: null, pauseNote: null }, now), daysAgo(1))).toBe(false);
+	});
+
+	it('seul un officier les pose ; un statut sans pause ignore la date de retour', () => {
+		expect(parsePause(formData({ kind: 'absent' }))).toHaveProperty('error');
+		expect(parsePause(formData({ kind: 'n’importe quoi' }), Date.now(), true)).toHaveProperty('error');
+		expect(parsePause(formData({ kind: 'gone', until: day(10), note: 'A arrêté' }), Date.now(), true)).toEqual({ kind: 'gone', until: null, note: 'A arrêté' });
+	});
+
+	it('un officier pose « absent » puis « mort au combat » : la date repart, le journal garde le statut', async () => {
+		db().delete(schema.auditLog).run();
+		await pauseActions.pause(event('chef', 'officer', { userId: 'neuf', kind: 'absent', note: 'Plus de nouvelles' }));
+		expect(user('neuf')).toMatchObject({ pauseKind: 'absent', pausedUntil: null, pauseNote: 'Plus de nouvelles' });
+		expect(dueReviewCount()).toBe(0);
+		db().update(schema.users).set({ pausedAt: daysAgo(5) }).where(eq(schema.users.discordId, 'neuf')).run();
+		await pauseActions.pause(event('chef', 'officer', { userId: 'neuf', kind: 'gone' }));
+		expect(user('neuf').pauseKind).toBe('gone');
+		expect(user('neuf').pausedAt!.getTime()).toBeGreaterThan(daysAgo(1).getTime());
+		expect(db().select().from(schema.auditLog).all().at(-1)!.details).toMatchObject({ statut: 'Mort au combat' });
+		// Le joueur, lui, ne pose qu'une pause, et peut dire qu'il est de retour.
+		expect(await own.pause(event('neuf', 'member', { kind: 'gone' }))).toMatchObject({ status: 400 });
+		await own.resume(event('neuf', 'member', {}));
+		expect(user('neuf')).toMatchObject({ pausedAt: null, pauseKind: null });
 	});
 });

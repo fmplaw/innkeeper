@@ -72,8 +72,11 @@ export const users = sqliteTable('users', {
 	// Dernière revue de progression par un officier (« on garde le rôle de nouveau membre pour l'instant »).
 	reviewedAt: integer('reviewed_at', { mode: 'timestamp' }),
 	reviewNote: text('review_note'),
-	// En pause (vacances, examens…), posé par le joueur ou un officier. `pausedUntil` : retour prévu,
-	// jour compris ; null = sans date. Une pause dont la date est passée ne compte plus.
+	// Statut posé à la main, qui prime sur l'activité calculée : `pauseKind` = pause (vacances,
+	// examens…, posée par le joueur ou un officier ; null = pause), absent (plus de nouvelles) ou
+	// gone (« mort au combat », a arrêté le jeu), ces deux-là par un officier. `pausedUntil` : retour
+	// prévu d'une pause, jour compris ; null = sans date. Une pause dont la date est passée ne compte plus.
+	pauseKind: text('pause_kind'),
 	pausedAt: integer('paused_at', { mode: 'timestamp' }),
 	pausedUntil: integer('paused_until', { mode: 'timestamp' }),
 	pauseNote: text('pause_note'),

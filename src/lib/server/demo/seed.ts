@@ -354,6 +354,9 @@ export function seedDemo(now = Date.now()): DemoEvent[] {
 			.run();
 	// Dorna a annoncé son absence.
 	db().update(schema.users).set({ pausedAt: new Date(now - 16 * DAY), pausedUntil: new Date(now + 12 * DAY), pauseNote: 'En voyage, retour en janvier' }).where(eq(schema.users.discordId, demoUserId('Dorna'))).run();
+	// Fennick n'a plus donné de nouvelles ; Kerrin, noté « mort au combat », a été revu en jeu depuis.
+	db().update(schema.users).set({ pauseKind: 'absent', pausedAt: new Date(now - 20 * DAY), pauseNote: 'Ne répond plus aux messages' }).where(eq(schema.users.discordId, demoUserId('Fennick'))).run();
+	db().update(schema.users).set({ pauseKind: 'gone', pausedAt: new Date(now - 40 * DAY), pauseNote: 'A dit arrêter le jeu' }).where(eq(schema.users.discordId, demoUserId('Kerrin'))).run();
 	db().update(schema.users).set({ absentSince: new Date(now - 3 * 3_600_000) }).where(eq(schema.users.discordId, demoUserId('Maelis'))).run();
 
 	// Prix de l'hôtel des ventes de démo (pc), comme lus sur Battle.net.

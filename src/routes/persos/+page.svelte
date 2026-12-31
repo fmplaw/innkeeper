@@ -8,6 +8,7 @@
 	import InterestBadges from '$lib/components/InterestBadges.svelte';
 	import KnownRecipes from '$lib/components/KnownRecipes.svelte';
 	import PauseForm from '$lib/components/PauseForm.svelte';
+	import { pauseLabel } from '$lib/activity';
 	import { professionNames, specRole } from '$lib/labels';
 
 	const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
@@ -102,8 +103,12 @@
 {/if}
 
 <details class="card away" open={Boolean(data.pause)}>
-	<summary><strong>{data.pause ? 'Tu es en pause' : "Absent quelque temps ? Mets-toi en pause"}</strong></summary>
-	<p class="muted small">Vacances, examens, moins de temps… Les officiers sauront que tu n'as pas arrêté de jouer. Ta note n'est visible que d'eux et de toi. La pause s'arrête toute seule après la date de retour.</p>
+	<summary><strong>{!data.pause ? 'Absent quelque temps ? Mets-toi en pause' : data.pause.kind === 'pause' ? 'Tu es en pause' : `Les officiers t’ont noté « ${pauseLabel(data.pause.kind)} »`}</strong></summary>
+	{#if data.pause && data.pause.kind !== 'pause'}
+		<p class="muted small">Tu es de retour ? Dis-le ici, ou mets-toi plutôt en pause avec une date de retour. Les officiers le verront.</p>
+	{:else}
+		<p class="muted small">Vacances, examens, moins de temps… Les officiers sauront que tu n'as pas arrêté de jouer. Ta note n'est visible que d'eux et de toi. La pause s'arrête toute seule après la date de retour.</p>
+	{/if}
 	<PauseForm pause={data.pause} />
 </details>
 

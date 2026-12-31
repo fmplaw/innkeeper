@@ -22,7 +22,7 @@
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { ACTIVITY_COLORS, ACTIVITY_LABELS, ACTIVITY_PLURALS, ACTIVITY_STATUSES, activityHint, seniorityLabel, sinceLabel, type ActivityThresholds } from '$lib/activity';
+	import { ACTIVITY_COLORS, ACTIVITY_LABELS, ACTIVITY_PLURALS, ACTIVITY_STATUSES, MANUAL_STATUSES, activityHint, seenSincePause, seniorityLabel, sinceLabel, type ActivityThresholds } from '$lib/activity';
 	import { className, classColor, fullName } from '$lib/labels';
 	import { sortRows, type SortDir, type SortValue } from '$lib/sort';
 
@@ -77,6 +77,9 @@
 	let sort = $state(initialSort);
 	const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 	const counts = $derived(Object.fromEntries(ACTIVITY_STATUSES.map((s) => [s, rows.filter((r) => r.activity === s).length])) as Record<ActivityStatus, number>);
+	// Absents et morts au combat : seulement s'il y en a, pour ne pas encombrer une guilde qui ne s'en sert pas.
+	const optional = (s: ActivityStatus) => s !== 'paused' && (MANUAL_STATUSES as readonly ActivityStatus[]).includes(s);
+	const statuses = $derived(ACTIVITY_STATUSES.filter((s) => !optional(s) || counts[s] > 0 || activity === s));
 	const shown = $derived.by(() => {
 		const q = plain(search.trim());
 		const kept = rows.filter(
@@ -105,7 +108,7 @@
 </script>
 
 <div class="counts" role="group" aria-label="Filtrer par activité en jeu">
-	{#each ACTIVITY_STATUSES as s (s)}
+	{#each statuses as s (s)}
 		<button type="button" class="count-btn" aria-pressed={activity === s} onclick={() => (activity = activity === s ? null : s)}>
 			<span class="n num">{counts[s]}</span>
 			<span class="what"><span class="dot" style:--c={ACTIVITY_COLORS[s]}></span>{ACTIVITY_PLURALS[s]}</span>
@@ -158,8 +161,14 @@
 							<span class="state" title={r.lastInGame ? `Dernière connexion en jeu : ${dayFormat.format(r.lastInGame)}` : 'Aucune date de connexion en jeu connue'}>
 								<span class="dot" style:--c={ACTIVITY_COLORS[r.activity]}></span>{ACTIVITY_LABELS[r.activity]}
 							</span>
-							{#if r.pause}<span class="muted small line" title={r.pause.note ?? undefined}>{r.pause.until ? `jusqu'au ${dayFormat.format(r.pause.until)}` : 'sans date de retour'}</span>{/if}
-							{#if r.lastInGame}<span class="muted small line">{r.pause ? 'vu il y a ' : ''}{sinceLabel(r.lastInGame)}</span>{/if}
+							{#if r.pause}
+								<span class="muted small line" title={r.pause.note ?? undefined}>
+									{r.pause.kind !== 'pause' ? `depuis le ${dayFormat.format(r.pause.since)}` : r.pause.until ? `jusqu'au ${dayFormat.format(r.pause.until)}` : 'sans date de retour'}
+								</span>
+							{/if}
+							{#if seenSincePause(r.pause, r.lastInGame)}
+								<span class="small line back" title="Revu en jeu après la pose du statut : à retirer s’il est de retour">↺ revu en jeu il y a {sinceLabel(r.lastInGame!)}</span>
+							{:else if r.lastInGame}<span class="muted small line">{r.pause ? 'vu il y a ' : ''}{sinceLabel(r.lastInGame)}</span>{/if}
 						</td>
 						<td data-label="Dans la guilde">
 							{r.arrivalKnown ? '' : '≈ '}{seniorityLabel(r.days)}
@@ -184,8 +193,11 @@
 <style>
 	.counts {
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
 		gap: 0.75rem;
+	}
+	.back {
+		color: var(--warn);
 	}
 	.count-btn {
 		display: grid;
