@@ -12,6 +12,7 @@
 			label: 'La guilde',
 			links: [
 				{ href: '/admin', label: 'Joueurs', icon: 'users' },
+				{ href: '/admin/revue', label: 'Revue de la guilde', icon: 'user-check', badge: data.guildReview },
 				{ href: '/admin/candidatures', label: 'Candidatures', icon: 'inbox', badge: data.pendingApplications },
 				{ href: '/admin/progression', label: 'Progression', icon: 'sparkles', badge: data.dueReviews },
 				{ href: '/admin/anciens', label: 'Anciens membres', icon: 'logout', badge: data.unseenDepartures },

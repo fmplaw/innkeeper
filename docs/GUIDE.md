@@ -221,6 +221,19 @@ Admin → **Joueurs** :
 - **« Archiver ce compte »** (dans « Détail ») : pour un compte jamais vu dans la guilde, ou que personne ne connaît. Il n'a plus accès au site et disparaît de toutes les pages, comme un ancien membre, mais sans le rôle des anciens membres ni annonce de départ. Case cochée par défaut : le bot lui retire ses rôles de membre (Sang-Neuf compris) et le rôle d'arrivée sur Discord. On le retrouve dans Anciens membres → **Comptes archivés**, avec **« Désarchiver »**. Si l'un de ses persos de la guilde se reconnecte en jeu après l'archivage, il est désarchivé tout seul et les officiers sont prévenus ; un perso resté dans le registre sans jouer ne le fait pas revenir. Les officiers ne s'archivent pas ;
 - **« Sur Discord, sans compte sur le site »** : les membres du serveur qui ont accès au site mais ne s'y sont jamais connectés. Le bouton **« Copier les mentions »** prépare un message de relance à coller sur Discord.
 
+### Revue de la guilde
+
+Admin → **Revue de la guilde** : tout ce qui sert à faire le ménage, au même endroit. Chaque joueur y apparaît avec ses trois sources côte à côte : son statut sur le site, ses rôles sur Discord et ses persos dans la guilde en jeu (rang, niveau, dernière connexion). Seuls ceux qui demandent une décision sont listés, et le compteur du menu dit combien il en reste. Rien n'est changé tout seul.
+
+- **Partis ou archivés, encore dans la guilde en jeu** : un de leurs persos a encore un rang de membre. À faire en jeu : le passer au rang de mise à l'écart, ou le renvoyer de la guilde ;
+- **Partis ou archivés, encore membres sur Discord** : ils portent encore un rôle de membre ou le rôle d'arrivée. **« Retirer ses rôles »** les fait retirer par le bot ;
+- **Inactifs sans statut** : plus de connexion en jeu depuis le seuil « inactif » (21 jours par défaut, voir Joueurs), sans statut posé. **« Poser un statut sur le site »** : en pause, absent ou mort au combat. Pour archiver, passer par Joueurs ;
+- **Mis à l'écart en jeu, sans statut sur le site** : tous leurs persos ont un rang de mise à l'écart en jeu, mais le site les compte encore comme des membres ordinaires ;
+- **Morts au combat, encore classés en jeu** : « Mort au combat » sur le site, mais un perso garde un rang de membre en jeu ;
+- **Sans compte sur le site** : membres de la guilde en jeu sans fiche (rangs de membre seulement), et membres du Discord qui ont accès au site sans s'y être connectés (avec le bot), avec **« Copier les mentions »**.
+
+**Sens des rangs en jeu**, en bas de la page : pour chaque rang de la guilde, **Membre suivi** (par défaut), **Mise à l'écart** (le rang où vous rangez les joueurs partis ou qui ont arrêté : ancien, mort au combat…) ou **À ignorer** (banque, rerolls). Un rang créé en jeu apparaît après la synchronisation suivante.
+
 ### Anciens membres
 
 Admin → **Anciens membres** (un compteur s'affiche dans le menu tant qu'un départ n'a pas été vu) :

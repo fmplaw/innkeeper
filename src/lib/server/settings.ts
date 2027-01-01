@@ -278,6 +278,14 @@ export const setGuildBank = (info: GuildBankInfo) => write('guildBank', info);
 export const getGameRanks = () => read<Record<string, string>>('gameRanks') ?? {};
 export const setGameRanks = (ranks: Record<string, string>) => write('gameRanks', ranks);
 
+// Sens de chaque rang en jeu, par nom, pour Admin → Revue de la guilde : `member` (joueur suivi,
+// par défaut), `retired` (rang de mise à l'écart : ancien, mort au combat…) ou `ignored` (banque,
+// rerolls : pas des joueurs à suivre).
+export const RANK_KINDS = ['member', 'retired', 'ignored'] as const;
+export type RankKind = (typeof RANK_KINDS)[number];
+export const getRankKinds = () => read<Record<string, RankKind>>('rankKinds') ?? {};
+export const setRankKinds = (kinds: Record<string, RankKind>) => write('rankKinds', kinds);
+
 // API Battle.net : registre de guilde, niveaux, métiers et dernière connexion, sans addon.
 // Client créé par la guilde sur develop.battle.net ; la clé secrète n'est jamais renvoyée au navigateur.
 export const battlenetSchema = z.object({

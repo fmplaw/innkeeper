@@ -54,6 +54,8 @@ export const AUDIT_ACTIONS = {
 	'member.archive': { group: 'Départs', label: 'a archivé le compte de' },
 	'member.unarchive': { group: 'Départs', label: 'a désarchivé le compte de' },
 	'activity.update': { group: 'Configuration', label: 'a modifié les seuils d’activité' },
+	'ranks.update': { group: 'Configuration', label: 'a modifié le sens des rangs en jeu' },
+	'member.strip-roles': { group: 'Départs', label: 'a fait retirer par le bot les rôles Discord de' },
 	'recruitment.update': { group: 'Configuration', label: 'a modifié les réglages du recrutement' },
 	'roles.update': { group: 'Rôles et accès', label: 'a modifié les rôles Discord' },
 	'roles.sync': { group: 'Rôles et accès', label: 'a synchronisé les rôles depuis le bot' },

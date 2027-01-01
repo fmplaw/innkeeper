@@ -5,12 +5,12 @@
 	import { PAUSE_KINDS, pauseLabel, type Pause, type PauseKind } from '$lib/activity';
 	import { keepValues } from '$lib/forms';
 
-	let { pause, userId }: { pause: Pause | null; userId?: string } = $props();
+	let { pause, userId, suggest = 'pause' }: { pause: Pause | null; userId?: string; /** Statut proposé quand aucun n'est posé. */ suggest?: PauseKind } = $props();
 	const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
 	const isoDate = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 	const uid = $props.id();
 	// svelte-ignore state_referenced_locally
-	let kind = $state<PauseKind>(pause?.kind ?? 'pause');
+	let kind = $state<PauseKind>(pause?.kind ?? suggest);
 	const HINTS: Record<PauseKind, string> = {
 		pause: 'Vacances, examens…',
 		absent: 'Plus de nouvelles depuis…',

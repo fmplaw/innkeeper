@@ -176,6 +176,25 @@ export async function archive(userId: string, locals: App.Locals, opts: { by: st
 	return u;
 }
 
+/**
+ * Ancien membre ou compte archivé resté avec des rôles de membre sur Discord (réglage des départs
+ * désactivé à l'époque, bot absent…) : le bot les retire, et donne le rôle d'ancien membre à un
+ * ancien membre si la guilde en a choisi un. Le résultat remplace la note Discord du départ.
+ */
+export async function stripFormerRoles(userId: string, locals: App.Locals) {
+	const u = db().select().from(users).where(eq(users.discordId, userId)).get();
+	if (!u?.leftAt) return null;
+	const discord = await stripRoles(userId, { giveFormer: !u.archived && getRecruitment().demoteFormer, reason: u.archived ? 'Compte archivé (Innkeeper)' : 'A quitté la guilde (Innkeeper)' });
+	db().update(users).set({ leftDiscord: discord }).where(eq(users.discordId, userId)).run();
+	// Rôles relus après coup, pour que la revue ne le liste plus.
+	if (botReady()) {
+		const member = await guildMember(userId).catch(() => undefined);
+		if (member !== undefined) db().update(users).set({ roles: member?.roles ?? [], inGuild: Boolean(member), rolesCheckedAt: new Date() }).where(eq(users.discordId, userId)).run();
+	}
+	audit(locals, 'member.strip-roles', target(u), { discord });
+	return { user: u, discord };
+}
+
 /** Réintègre un ancien membre ou désarchive un compte : fiches de nouveau visibles. Ses rôles Discord ne sont pas rendus. */
 export function reinstate(userId: string, locals: App.Locals | null) {
 	const u = db().select().from(users).where(eq(users.discordId, userId)).get();
