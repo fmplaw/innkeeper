@@ -3,6 +3,7 @@
 	import Glyph from '$lib/components/Glyph.svelte';
 	import { formatMoney } from '$lib/money';
 	import { itemUrl } from '$lib/wowhead';
+	import { restoreTab, tabChoices } from '$lib/bank-tabs';
 
 	let { data } = $props();
 	const bank = $derived(data.bank);
@@ -22,9 +23,16 @@
 	const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').toLocaleLowerCase('fr');
 	let query = $state('');
 	const items = $derived(
-		(bank?.tabs ?? []).flatMap((t) => t.items.map((i) => ({ ...i, tab: t.name, name: i.name || `Objet n° ${i.id}`, group: groupOf(i.class) })))
+		(bank?.tabs ?? []).flatMap((t, index) =>
+			t.items.map((i) => ({ ...i, tab: t.name, tabIndex: index, name: i.name || `Objet n° ${i.id}`, group: groupOf(i.class) }))
+		)
 	);
-	const shown = $derived(items.filter((i) => fold(i.name).includes(fold(query.trim()))));
+	// Onglet affiché (null = tous), gardé par le navigateur d'une visite à l'autre.
+	const TAB_KEY = 'banque-onglet';
+	const tabs = $derived(tabChoices(bank?.tabs ?? []));
+	let tab = $state<number | null>(null);
+	const current = $derived(tab == null ? null : tabs[tab]);
+	const shown = $derived(items.filter((i) => (tab == null || i.tabIndex === tab) && fold(i.name).includes(fold(query.trim()))));
 	const groups = $derived(
 		GROUPS.map((g) => ({ ...g, items: shown.filter((i) => i.group === g.id).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.items.length)
 	);
@@ -34,6 +42,7 @@
 	onMount(() => {
 		try {
 			grid = localStorage.getItem(VIEW_KEY) === 'icones';
+			tab = restoreTab(bank?.tabs ?? [], localStorage.getItem(TAB_KEY));
 		} catch {
 			/* stockage bloqué : liste */
 		}
@@ -42,6 +51,15 @@
 		grid = icons;
 		try {
 			localStorage.setItem(VIEW_KEY, icons ? 'icones' : 'liste');
+		} catch {
+			/* stockage bloqué : le choix vaut pour cette visite */
+		}
+	}
+	function pickTab(index: number | null) {
+		tab = index;
+		try {
+			if (index == null) localStorage.removeItem(TAB_KEY);
+			else localStorage.setItem(TAB_KEY, tabs[index].name);
 		} catch {
 			/* stockage bloqué : le choix vaut pour cette visite */
 		}
@@ -90,6 +108,14 @@
 				</div>
 			{/if}
 		</div>
+		{#if manyTabs}
+			<div class="seg tabs" role="group" aria-label="Onglets de la banque">
+				<button type="button" aria-pressed={tab == null} onclick={() => pickTab(null)}>Tous <span class="num">{items.length}</span></button>
+				{#each tabs as t (t.index)}
+					<button type="button" aria-pressed={tab === t.index} onclick={() => pickTab(t.index)}>{t.name} <span class="num">{t.count}</span></button>
+				{/each}
+			</div>
+		{/if}
 		{#each groups as g (g.id)}
 			<section class="group">
 				<h2>{g.label} <span class="muted">({g.items.length})</span></h2>
@@ -111,14 +137,23 @@
 								{/if}
 								<span class="name">{i.name}</span>
 							</a>
-							{#if manyTabs}<span class="muted small tab">{i.tab}</span>{/if}
+							{#if manyTabs && tab == null}<span class="muted small tab">{i.tab}</span>{/if}
 							<span class="num count" class:single={i.count === 1}><span class="times">× </span>{i.count}</span>
 						</li>
 					{/each}
 				</ul>
 			</section>
 		{:else}
-			<p class="empty">Aucun objet ne contient « {query.trim()} ».</p>
+			{#if current && !query.trim()}
+				<p class="empty">L'onglet « {current.name} » est vide.</p>
+			{:else if current}
+				<p class="empty">
+					Aucun objet de l'onglet « {current.name} » ne contient « {query.trim()} ».
+					<button type="button" class="link" onclick={() => pickTab(null)}>Chercher dans tous les onglets</button>
+				</p>
+			{:else}
+				<p class="empty">Aucun objet ne contient « {query.trim()} ».</p>
+			{/if}
 		{/each}
 	{/if}
 {/if}
@@ -168,6 +203,13 @@
 	}
 	.search:focus-within {
 		border-color: var(--accent);
+	}
+	.tabs {
+		margin-top: 1rem;
+		flex-wrap: wrap;
+	}
+	.tabs .num {
+		opacity: 0.7;
 	}
 	.group {
 		margin-top: 2.5rem;
