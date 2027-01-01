@@ -3,10 +3,11 @@ import { openOrdersFor } from '$lib/server/crafts';
 import { unseenDepartures } from '$lib/server/departures';
 import { dueReviewCount } from '$lib/server/progression';
 import { pendingCount } from '$lib/server/recruitment';
+import { reviewCount } from '$lib/server/review';
 import { getGameImport, getGuildBank } from '$lib/server/settings';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = ({ locals, url }) => {
+export const load: LayoutServerLoad = async ({ locals, url }) => {
 	// Lire le chemin rend ce chargement dépendant de la page : les compteurs du menu sont
 	// recalculés à chaque navigation, sinon ils restent figés après une décision.
 	void url.pathname;
@@ -21,6 +22,8 @@ export const load: LayoutServerLoad = ({ locals, url }) => {
 		config: publicConfig(),
 		pendingApplications: officer ? pendingCount() : 0,
 		dueReviews: officer ? dueReviewCount() : 0,
+		// Revue de la guilde : lignes qui demandent une décision (sans appel à Discord).
+		guildReview: officer ? await reviewCount() : 0,
 		// Départs de la guilde que personne n'a encore vus.
 		unseenDepartures: officer ? unseenDepartures() : 0,
 		// Commandes de craft ouvertes pour une recette que le joueur connaît.

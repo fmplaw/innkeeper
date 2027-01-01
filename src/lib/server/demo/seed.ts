@@ -13,7 +13,7 @@ import {
 	setDemoMarker,
 	setDiscord,
 	setGameImport,
-	setGameRoster, setGuildBank,
+	setGameRanks, setGameRoster, setGuildBank, setRankKinds,
 	setGuild,
 	setRaidHelper,
 	setRecruitment
@@ -34,7 +34,9 @@ export const DEMO_ROLES = { officer: '700000000000000001', member: '700000000000
 
 const DAY = 86_400_000;
 // Activité en jeu : la plupart jouent chaque semaine, quelques-uns décrochent (jours sans connexion ; null : inconnu).
-const LAST_SEEN: Record<string, number | null> = { Eodric: 12, Dorna: 17, Fennick: 26, Quillon: null };
+const LAST_SEEN: Record<string, number | null> = { Eodric: 12, Dorna: 17, Fennick: 26, Halvard: 38, Quillon: null };
+// Persos rangés en « Ancien » en jeu, sans statut sur le site (Admin → Revue de la guilde).
+const RETIRED = ['Eodric'];
 // Recrue arrivée il y a plus de 90 jours : à revoir dans Admin → Progression.
 const JOINED: Record<string, number> = { Tamsin: 104 };
 const QUESTIONS = [
@@ -236,11 +238,15 @@ export function seedDemo(now = Date.now()): DemoEvent[] {
 		...PLAYERS.flatMap(([, roles, chars]) =>
 			chars
 				.filter(([name]) => name !== 'Quillon')
-				.map(([name, surname, , cls, , , level]) => ({ name: `${name} ${surname}`, level, class: cls.toUpperCase(), rank: roles.includes(R_OFF) ? 'Officier' : roles.includes(R_NEW) ? 'Recrue' : 'Membre' }))
+				.map(([name, surname, , cls, , , level]) => ({ name: `${name} ${surname}`, level, class: cls.toUpperCase(), rank: RETIRED.includes(name) ? 'Ancien' : roles.includes(R_OFF) ? 'Officier' : roles.includes(R_NEW) ? 'Recrue' : 'Membre' }))
 		),
 		{ name: 'Rowena Brisevent', level: 22, class: 'MAGE', rank: 'Recrue' },
-		{ name: 'Garrick Tonnelier', level: 18, class: 'WARRIOR', rank: 'Recrue' }
+		{ name: 'Garrick Tonnelier', level: 18, class: 'WARRIOR', rank: 'Recrue' },
+		{ name: 'Coffre Aube', level: 1, class: 'WARRIOR', rank: 'Banque' }
 	];
+	// Rangs de la guilde et leur sens pour la revue : « Ancien » pour les joueurs mis à l'écart.
+	setGameRanks({ 0: 'Officier', 1: 'Membre', 2: 'Recrue', 3: 'Ancien', 4: 'Banque' });
+	setRankKinds({ Ancien: 'retired', Banque: 'ignored' });
 	const synced = { appliedAt: Math.floor((now - 2 * 3_600_000) / 1000), exportedAt: Math.floor((now - 3 * 3_600_000) / 1000) };
 	setGameImport({ ...synced, rosterSize: gameRoster.length });
 	setGameRoster({ ...synced, by: 'Aldren', via: 'sync', roster: gameRoster });

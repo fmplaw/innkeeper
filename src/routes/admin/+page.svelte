@@ -143,7 +143,7 @@
 	{/snippet}
 </MemberTable>
 
-<details class="card thresholds" open={Boolean(form?.saved || form?.thresholdError)}>
+<details id="seuils" class="card thresholds" open={Boolean(form?.saved || form?.thresholdError)}>
 	<summary><strong>Seuils d'activité</strong></summary>
 	<p class="muted small">Un joueur est classé d'après son perso vu le plus récemment en jeu (Battle.net ou addon), main ou reroll. Ces seuils servent aussi dans Progression et Statistiques.</p>
 	{#if form?.thresholdError}<p class="notice bad">{form.thresholdError}</p>{/if}
